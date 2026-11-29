@@ -1,2 +1,9 @@
 # Sorties de Claude (paquets zip) : locales, jamais commitées.
 Claude outputs/
+
+# Fixtures du décodeur OFP : JSON et OFP SimBrief, avec le Pilot ID et le nom
+# du capitaine. Locales, jamais commitées ; seul le README passe.
+# « exemples_simbrief/* » et non « exemples_simbrief/ » : un dossier exclu
+# en entier ne laisse réinclure aucun fichier.
+exemples_simbrief/*
+!exemples_simbrief/README.md

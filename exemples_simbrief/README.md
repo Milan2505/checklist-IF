@@ -1,0 +1,1 @@
+Fixtures locales du décodeur OFP, hors git (voir consignes_claude_code_decodeur_OFP.md §8). Deux vols du 29/11/2026 : DLH860 EDDM-LFMN (A20N) et N388SB LFPG-DXXX (A388), chacun en JSON v2 (sans les clés notams et text) et en OFP texte LIDO.

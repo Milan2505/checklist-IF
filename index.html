@@ -14,7 +14,7 @@
      navigateur qui a déjà ouvert la page resservait son ancien js/refs.js et
      ses anciennes règles, donc l’ancienne interface, sans rien dire. Ce jeton
      se bump à chaque révision livrée. -->
-<link rel="stylesheet" href="css/style.css?v=46">
+<link rel="stylesheet" href="css/style.css?v=47">
 </head>
 <body>
 
@@ -31,6 +31,8 @@
 <main class="wrap">
   <div class="tools">
     <button type="button" class="btn" id="btnLoad">Charger le briefing</button>
+    <!-- OFP SimBrief en JSON, un appel par clic : voir js/ofp.js -->
+    <button type="button" class="btn" id="btnOfp">Importer l'OFP</button>
     <button type="button" class="btn ghost" id="btnValues" aria-expanded="false" aria-controls="valuesSheet">Valeurs du vol</button>
     <!-- visible seulement quand Type vaut A388 : voir js/fms.js -->
     <button type="button" class="btn ghost" id="btnFms" aria-expanded="false" aria-controls="fmsSheet" hidden>A380-800 FMS</button>
@@ -38,7 +40,7 @@
     <button type="button" class="btn ghost" id="btnRev" aria-expanded="false" aria-controls="revSheet">Dernière REV</button>
     <button type="button" class="btn ghost" id="btnLiens" aria-expanded="false" aria-controls="liensSheet">Liens</button>
     <button type="button" class="btn ghost danger" id="btnReset">Nouveau vol</button>
-    <input type="file" id="file" accept=".md,.markdown,.txt" hidden>
+    <input type="file" id="file" accept=".md,.markdown,.txt,.json" hidden>
   </div>
 
   <!-- Blocs aéroport. Ce qu'ils portent reste lisible sans clic ; le panneau
@@ -153,25 +155,27 @@
      ouvrable directement depuis le disque (file://), où les modules
      seraient bloqués par le navigateur.
 ============================================================ -->
-<script src="js/data/fields.js?v=46"></script>
-<script src="js/data/fms_airbus.js?v=46"></script>
-<script src="js/state.js?v=46"></script>
-<script src="js/dom.js?v=46"></script>
-<script src="js/render.js?v=46"></script>
-<script src="js/values.js?v=46"></script>
-<script src="js/briefing.js?v=46"></script>
-<script src="js/parser/registre.js?v=46"></script>
-<script src="js/parser/labels.js?v=46"></script>
-<script src="js/parser/validate.js?v=46"></script>
-<script src="js/parser/tables.js?v=46"></script>
-<script src="js/parser/extract.js?v=46"></script>
-<script src="js/alert.js?v=46"></script>
-<script src="js/ports.js?v=46"></script>
-<script src="js/refs.js?v=46"></script>
-<script src="js/fms.js?v=46"></script>
-<script src="js/rev.js?v=46"></script>
-<script src="js/fmsairbus.js?v=46"></script>
-<script src="js/ui.js?v=46"></script>
-<script src="js/main.js?v=46"></script>
+<script src="js/data/fields.js?v=47"></script>
+<script src="js/data/fms_airbus.js?v=47"></script>
+<script src="js/data/ofp_map.js?v=47"></script>
+<script src="js/state.js?v=47"></script>
+<script src="js/dom.js?v=47"></script>
+<script src="js/render.js?v=47"></script>
+<script src="js/values.js?v=47"></script>
+<script src="js/ofp.js?v=47"></script>
+<script src="js/briefing.js?v=47"></script>
+<script src="js/parser/registre.js?v=47"></script>
+<script src="js/parser/labels.js?v=47"></script>
+<script src="js/parser/validate.js?v=47"></script>
+<script src="js/parser/tables.js?v=47"></script>
+<script src="js/parser/extract.js?v=47"></script>
+<script src="js/alert.js?v=47"></script>
+<script src="js/ports.js?v=47"></script>
+<script src="js/refs.js?v=47"></script>
+<script src="js/fms.js?v=47"></script>
+<script src="js/rev.js?v=47"></script>
+<script src="js/fmsairbus.js?v=47"></script>
+<script src="js/ui.js?v=47"></script>
+<script src="js/main.js?v=47"></script>
 </body>
 </html>

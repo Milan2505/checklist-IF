@@ -1,7 +1,8 @@
 /* ============================================================
    ETAT, STOCKAGE ET SAUVEGARDE
-   Definit KEY / DOC_KEY / SHEET_KEY, state, store, load(), save()
-   et flush(). Utilise toast() (ui.js) au moment de l'appel.
+   Definit KEY / DOC_KEY / SHEET_KEY / OFP_KEY / PILOT_KEY, state, store,
+   load(), save() et flush(). Utilise toast() (ui.js) et ofpValide()
+   (ofp.js) au moment de l'appel.
 ============================================================ */
 /* ============================================================
    ETAT ET STOCKAGE
@@ -12,11 +13,16 @@
 const KEY = 'if-checklist-v1';
 const DOC_KEY = 'if-checklist-doc-v1';
 const SHEET_KEY = 'if-checklist-sheet-v1';
+/* OFP SimBrief importe (js/ofp.js) : l'objet normalise, sans Pilot ID ni nom
+   du capitaine ; et le Pilot ID, qui survit a Nouveau vol */
+const OFP_KEY = 'if-checklist-ofp-v1';
+const PILOT_KEY = 'if-checklist-pilot-v1';
 
 let state = { values:{}, auto:{},
               doc:null, rev:null,          /* dossier de reference */
-              sheet:null, sheetRev:null, sheetCallsign:null }; /* feuille du vol */
-let memoryOnly = false, docDirty = false, sheetDirty = false;
+              sheet:null, sheetRev:null, sheetCallsign:null, /* feuille du vol */
+              ofp:null };                    /* OFP SimBrief importe */
+let memoryOnly = false, docDirty = false, sheetDirty = false, ofpDirty = false;
 
 const store = (function(){
   const host = (window.storage && typeof window.storage.get === 'function') ? window.storage : null;
@@ -70,6 +76,11 @@ async function load(){
     const sheet = await store.get(SHEET_KEY);
     if(sheet) state.sheet = sheet;
   }catch(e){ /* le bouton Charger reste la */ }
+  /* a part : un OFP abime ne doit pas empecher dossier et feuille de revenir */
+  try{
+    const ofp = await store.get(OFP_KEY);
+    if(ofp){ const o = JSON.parse(ofp); if(ofpValide(o)) state.ofp = o; }
+  }catch(e){ /* le bouton Importer l'OFP reste la */ }
 }
 
 let saveTimer = null;
@@ -106,6 +117,16 @@ async function flush(){
     }catch(e){
       try{ await store.remove(SHEET_KEY); }catch(e2){}
       toast("Feuille gardée pour cette session seulement");
+    }
+  }
+  if(ofpDirty){
+    ofpDirty = false;
+    try{
+      if(state.ofp) await store.set(OFP_KEY, JSON.stringify(state.ofp));
+      else await store.remove(OFP_KEY);
+    }catch(e){
+      try{ await store.remove(OFP_KEY); }catch(e2){}
+      toast("OFP gardé pour cette session seulement");
     }
   }
 }

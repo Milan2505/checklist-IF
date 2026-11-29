@@ -35,6 +35,7 @@ const el = {
   btnLiens:  document.getElementById('btnLiens'),
   liensSheet:document.getElementById('liensSheet'),
   btnLoad:  document.getElementById('btnLoad'),
+  btnOfp:   document.getElementById('btnOfp'),   /* Importer l'OFP (ofp.js) */
   btnReset: document.getElementById('btnReset'),
   file:     document.getElementById('file'),
   /* blocs aeroport et panneau d'identite (ports.js) */

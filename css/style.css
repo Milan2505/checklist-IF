@@ -156,6 +156,18 @@ header{
 .fms-tag{font-family:var(--mono);font-size:9.5px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;
   color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-right:7px;vertical-align:2px}
 .fms-note{font-size:13px;color:var(--muted);padding:0 0 6px}
+/* colonne OFP (js/ofp.js) : la valeur de SimBrief a cote de celle de la
+   feuille ; une ligne en ecart porte un fond ambre tres leger */
+.fms-lignes.avec-ofp{grid-template-columns:minmax(0,1fr) auto auto}
+.fms-lignes.avec-ofp dd{font-size:16px;max-width:31vw}
+.fms-lignes.avec-ofp dd.ctl{font-size:13px}
+.fms-lignes.avec-ofp dd.vide{font-size:12.5px}
+.fms-lignes dd.ofp{color:var(--cyan)}
+.fms-lignes dd.ofp.ctl,.fms-lignes dd.ofp.vide{color:var(--muted)}
+.fms-lignes .ecart{background:color-mix(in srgb, var(--amber) 10%, transparent);border-radius:4px}
+.fms-lignes dt.ecart{color:var(--amber)}
+.ofp-export{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
+.rev-chip.ofp{color:var(--txt);border-color:var(--muted);background:transparent}
 .fms-methode{border-top:1px solid var(--line)}
 .fms-methode summary{cursor:pointer;padding:12px 14px;font-family:var(--display);font-size:13px;
   letter-spacing:.14em;text-transform:uppercase;font-weight:600;color:var(--muted)}

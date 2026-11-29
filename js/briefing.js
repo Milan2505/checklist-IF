@@ -2,7 +2,8 @@
    CHARGEMENT DU BRIEFING ET INDEX DES SECTIONS
    Distingue le DOSSIER de la FEUILLE DU VOL, indexe les titres §,
    affiche le badge de revision, branche le bouton et le glisser-deposer.
-   Depend de : state.js, dom.js, parser/*, alert.js, refs.js.
+   Depend de : state.js, dom.js, parser/*, alert.js, refs.js,
+   ofp.js (ofpChip, ofpDepuisTexte).
 ============================================================ */
 /* ============================================================
    CHARGEMENT DU BRIEFING + LECTURE DES SECTIONS
@@ -52,6 +53,8 @@ function badgeRev(){
     }
   }
   if(!out.length) out.push('<span class="rev-chip vide">aucun briefing</span>');
+  /* l'OFP importe n'est pas un briefing : sa pastille s'ajoute apres (ofp.js) */
+  if(state.ofp) out.push(ofpChip());
   return out.join('');
 }
 function paintBadge(){ el.revTag.innerHTML = badgeRev(); }
@@ -171,11 +174,14 @@ function announceDoc(r){
 
 async function readFile(f){
   if(!f) return false;
-  if(!/\.(md|markdown|txt)$/i.test(f.name)){
-    toast('Fichier ignoré : .md, .markdown ou .txt attendu'); return false;
+  if(!/\.(md|markdown|txt|json)$/i.test(f.name)){
+    toast('Fichier ignoré : .md, .markdown, .txt ou .json attendu'); return false;
   }
   try{
-    announceDoc(applyDoc(await f.text()));
+    const txt = await f.text();
+    /* OFP SimBrief en JSON (ofp.js) : ni applyDoc, ni parseur, ni badge REV */
+    if(/\.json$/i.test(f.name) || txt.trim().charAt(0) === '{') return ofpDepuisTexte(txt);
+    announceDoc(applyDoc(txt));
     return true;
   }catch(e){
     toast('Lecture du fichier impossible'); return false;

@@ -2,7 +2,8 @@
    ONGLET A380-800 FMS · REV 33
    En tete, les valeurs FMS de la feuille chargee ; dessous, repliee,
    page_A380-800_FMS.md en lecture. Visible quel que soit le type du vol.
-   Depend de : state.js, dom.js, render.js (esc), refs.js (md2html).
+   Depend de : state.js, dom.js, render.js (esc), refs.js (md2html),
+   ofp.js (ofpPourOnglet, ofpCle, ofpPiedHtml).
 ============================================================ */
 /* ------------------------------------------------------------
    REV 33 · L'ONGLET EST VISIBLE EN PERMANENCE
@@ -68,11 +69,34 @@ function saisieFms(txt, motif){
    « contrôle : X » se compare sans se retaper, « vide » se laisse vide,
    tout le reste se tape et reste en evidence. */
 const FMS_CONTROLE = /^contrôle\s*:\s*/;
-function saisieDd(v){
+function saisieDd(v, plus){
+  const c = plus ? ' '+plus : '';
   if(FMS_CONTROLE.test(v))
-    return '<dd class="ctl"><span class="fms-tag">contrôle</span>'+esc(v.replace(FMS_CONTROLE,''))+'</dd>';
-  if(v === 'vide') return '<dd class="vide">laisser vide</dd>';
-  return '<dd>'+esc(v)+'</dd>';
+    return '<dd class="ctl'+c+'"><span class="fms-tag">contrôle</span>'+esc(v.replace(FMS_CONTROLE,''))+'</dd>';
+  if(v === 'vide') return '<dd class="vide'+c+'">laisser vide</dd>';
+  return '<dd'+(plus ? ' class="'+plus+'"' : '')+'>'+esc(v)+'</dd>';
+}
+
+/* ------------------------------------------------------------
+   COLONNE OFP (js/ofp.js)
+   Meme trois styles que la feuille, avec un petit libelle OFP ; NIL en
+   style vide. Ecart : la feuille a une valeur, l'OFP une autre, apres
+   retrait de « contrôle : », des espaces et de la casse. NIL n'est pas
+   une valeur : jamais d'ecart contre lui.
+------------------------------------------------------------ */
+function ofpDd(v, plus){
+  const c = plus ? ' '+plus : '';
+  if(v === undefined) return '<dd class="ofp vide'+c+'">hors gabarit</dd>';
+  if(v === 'NIL') return '<dd class="ofp vide'+c+'"><span class="fms-tag">OFP</span>NIL</dd>';
+  if(v === 'vide') return '<dd class="ofp vide'+c+'"><span class="fms-tag">OFP</span>laisser vide</dd>';
+  if(FMS_CONTROLE.test(v))
+    return '<dd class="ofp ctl'+c+'"><span class="fms-tag">OFP contrôle</span>'+esc(v.replace(FMS_CONTROLE,''))+'</dd>';
+  return '<dd class="ofp'+c+'"><span class="fms-tag">OFP</span>'+esc(v)+'</dd>';
+}
+function fmsEcart(feuille, ofp){
+  if(feuille === null || ofp === undefined || ofp === 'NIL') return false;
+  const n = v=> String(v).replace(FMS_CONTROLE,'').replace(/\s+/g,'').toLowerCase();
+  return !!n(feuille) && n(feuille) !== n(ofp);
 }
 
 /* REV 34 · nombre de lignes attendu, lu dans la phrase du §15 de la page de
@@ -96,8 +120,10 @@ function compteFms(n, att, ref){
     '</div>';
 }
 
-/* REV 37 · rendu commun aux onglets A380-800 FMS et FMS Airbus */
-function htmlSaisie(s, att, ref){
+/* REV 37 · rendu commun aux onglets A380-800 FMS et FMS Airbus.
+   o : lignes de l'OFP pour cet onglet (ofpLignes), ou rien. */
+function htmlSaisie(s, att, ref, o){
+  if(o) return htmlSaisieOfp(s, att, ref, o);
   const pages = [], parPage = {};
   s.rows.forEach(r=>{
     if(!parPage[r.page]){ parPage[r.page] = []; pages.push(r.page); }
@@ -112,15 +138,62 @@ function htmlSaisie(s, att, ref){
     (s.apres ? '<div class="md fms-note">'+md2html(s.apres)+'</div>' : '');
 }
 
+/* Avec un OFP : l'ordre de la table de correspondance, la valeur de la
+   feuille a cote (ou __), puis les lignes de la feuille hors gabarit.
+   Sans feuille, le compte est celui de la table, sans ecart. */
+function htmlSaisieOfp(s, att, ref, o){
+  const lignes = [], parCle = {};
+  o.rows.forEach(r=>{
+    const l = { page:r.page, champ:r.champ, feuille:null, ofp:r.cell };
+    lignes.push(l); parCle[ofpCle(r.page, r.champ)] = l;
+  });
+  if(s) s.rows.forEach(r=>{
+    const l = parCle[ofpCle(r.page, r.champ)];
+    if(l && l.feuille === null) l.feuille = r.saisie;
+    else lignes.push({ page:r.page, champ:r.champ, feuille:r.saisie, ofp:undefined });
+  });
+  const pages = [], parPage = {};
+  lignes.forEach(l=>{
+    if(!parPage[l.page]){ parPage[l.page] = []; pages.push(l.page); }
+    parPage[l.page].push(l);
+  });
+  return '<div class="fms-vol-t">À taper pour ce vol</div>'+
+    (s ? compteFms(s.rows.length, att, ref) : compteFms(o.rows.length, null, ref))+
+    pages.map(p=>
+      '<div class="fms-page"><div class="fms-page-t">'+esc(p)+'</div><dl class="fms-lignes avec-ofp">'+
+      parPage[p].map(l=>{
+        const e = fmsEcart(l.feuille, l.ofp) ? 'ecart' : '';
+        return '<dt'+(e ? ' class="ecart"' : '')+'>'+esc(l.champ)+'</dt>'+
+          (l.feuille === null ? '<dd class="vide'+(e ? ' ecart' : '')+'">__</dd>' : saisieDd(l.feuille, e))+
+          ofpDd(l.ofp, e);
+      }).join('')+
+      '</dl></div>').join('')+
+    (s && s.apres ? '<div class="md fms-note">'+md2html(s.apres)+'</div>' : '')+
+    ofpPiedHtml(o);
+}
+
+/* Commun aux deux onglets : la feuille seule, la feuille et l'OFP, ou
+   l'OFP seul. Un OFP d'un type sans gabarit, ou de l'autre onglet, ne
+   change rien a l'affichage de la feuille. */
+function fmsVolHtml(s, o, att, ref, aucune){
+  const feuille = s ? htmlSaisie(s, att, ref) : '<div class="empty-state">'+aucune+'</div>';
+  if(o && o.horsGabarit)
+    return '<div class="empty-state">Type '+esc(o.horsGabarit)+' : pas de gabarit FMS pour ce type</div>'+
+      (s ? htmlSaisie(s, att, ref) : '');
+  if(o && o.autre)
+    return feuille+'<div class="fms-note">OFP '+esc(o.callsign || '')+' importé : type '+esc(o.type || '')+
+      ', affiché dans l\'onglet '+(o.autre === 'A388' ? 'A380-800 FMS' : 'FMS Airbus')+'.</div>';
+  return o ? htmlSaisie(s, att, ref, o) : feuille;
+}
+
+/* redessine quand la feuille, l'OFP ou la DA (ligne BARO) changent */
+let fmsOfp, fmsDa;
 function paintFmsVol(){
-  if(fmsSource === state.sheet) return;
-  fmsSource = state.sheet;
+  if(fmsSource === state.sheet && fmsOfp === state.ofp && fmsDa === state.values.da) return;
+  fmsSource = state.sheet; fmsOfp = state.ofp; fmsDa = state.values.da;
   const s = saisieFms(state.sheet);
-  if(!s){
-    el.fmsVol.innerHTML = '<div class="empty-state">Aucune valeur FMS dans la feuille chargée.</div>';
-    return;
-  }
-  el.fmsVol.innerHTML = htmlSaisie(s, fmsAttendu(), 'gabarit §15');
+  el.fmsVol.innerHTML = fmsVolHtml(s, ofpPourOnglet('A388', s), fmsAttendu(), 'gabarit §15',
+                                   'Aucune valeur FMS dans la feuille chargée.');
 }
 
 /* a l'ouverture de l'onglet (ui.js) : la page est demandee une seule fois.

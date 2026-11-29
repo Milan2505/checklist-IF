@@ -436,3 +436,58 @@ Mesuré dans Chrome headless sur un export LF de l'index, identique à ce qui es
 | 5 · LF, tiret long | **passé** : aucun retour chariot dans les fichiers modifiés ou ajoutés ; aucun tiret long dans les lignes ajoutées. Les 7 tirets longs déjà présents (`<title>` et un commentaire d'`index.html`, 5 commentaires de `style.css`) ne sont pas touchés |
 
 À signaler, hors consignes : dans la copie de travail, `briefing.md` est en CRLF depuis un checkout antérieur. Ouverte en local depuis le disque, la page ne reconnaîtrait pas le dossier. Le dépôt et le site servent du LF ; fichier non modifié.
+
+## Décodeur OFP SimBrief · import JSON, colonne OFP et export des sections SAISIE FMS
+
+Consignes `consignes_claude_code_decodeur_OFP.md`. Ajout d'interface, sans nouvelle REV ; `briefing.md` reste en REV 37 et n'est pas modifié. Parseur, registre et `FIELDS` inchangés, aucune clé ajoutée.
+
+- Bouton **Importer l'OFP** après Charger le briefing : Pilot ID mémorisé (`if-checklist-pilot-v1`), sinon `prompt()` pré-rempli avec `Pilot ID` des valeurs du vol ; un seul appel par clic à `xml.fetcher.php?userid=…&json=v2&client=saisie-vol-if`, jamais au chargement. Un alias non numérique part en `username`.
+- Un `.json` chargé par Charger le briefing (ou glissé) part vers le décodeur, par son extension ou par un texte qui commence par `{` : ni `applyDoc`, ni parseur, ni badge REV.
+- `js/ofp.js` : lecture tolérante du JSON (navlog et alternate en tableau ou en objet, nombres en chaîne, TLR absent), formats, lignes, export. `state.ofp` garde l'**objet normalisé** (clé `if-checklist-ofp-v1`), pas le JSON brut : ni le Pilot ID ni le nom du capitaine ne sont stockés. Pastille `OFP <indicatif> · <jj><MMM>` après celles du dossier et de la feuille.
+- `js/data/ofp_map.js` : les deux tables, 39 et 79 entrées, chargeables par Node. Libellés recopiés des gabarits ; le test les relit dans `briefing.md` §2.5 et `page_A380-800_FMS.md` §15 et les compare à l'octet.
+- Onglets : colonne OFP à côté de la colonne feuille (`__` sans feuille), mêmes trois styles avec un libellé `OFP`, `NIL` en style vide ; une ligne dont les deux valeurs diffèrent porte `ecart` (fond ambre léger). Sous la liste : origine de l'OFP, notes, boutons **Copier la section SAISIE FMS** et **Télécharger la section .md** (`saisie_fms_<indicatif>_<orig>-<dest>.md`).
+- Nouveau vol efface l'OFP et sa pastille ; le Pilot ID reste.
+- `.gitignore` : `exemples_simbrief/*` avec l'exception `!exemples_simbrief/README.md`. La forme `exemples_simbrief/` de la consigne exclut le dossier entier, et git ne laisse alors réinclure aucun fichier dedans : le README n'aurait pas été commité.
+- Jeton de cache passé à `?v=47` (23 références : `js/data/ofp_map.js` après `js/data/fms_airbus.js`, `js/ofp.js` après `js/values.js`, donc après `state.js` et `dom.js`, et avant `briefing.js`).
+
+### Consigne et dossier en désaccord : le dossier gagne
+
+| Point | Consigne | Retenu, d'après le gabarit |
+|---|---|---|
+| Modes famille A320 | ZFW, BLOCK, V1, VR, V2, FLAPS/THS, FLEX TO TEMP, ILS, TRANS LVL, LDG CONF et CRS en saisie ; CRZ FL en contrôle | le §2.5 écrit « contrôle : » pour les onze premiers et pas pour CRZ FL : modes du gabarit, vérifiés par le test |
+| Première action, famille A320 | `appuyer sur SIMBRIEF IMPORT` | texte du §2.5 : `importer le vol SimBrief, puis relire la vue de briefing (§2.1)` (la consigne renvoie elle-même au gabarit) |
+| CRZ TEMP, famille A320 | cellule `FL###/<temp>` (§5 ligne 8) | format `-##` du §2.5, soit `-58`, valeur que le §8 de la consigne attend aussi |
+| Coordonnées du TOC | exemple 46.58, 11.64 donne `4635N/01138E` | sur les vraies valeurs 46.579186, 11.641828 : `4635N/01139E` (38,51 minutes arrondies) |
+
+### Tranché par la page, faute de règle
+
+- TLR absent : toutes les lignes de performances en `NIL`, y compris PACKS, ANTI-ICE et CONF. Les défauts `ON`, `OFF` et `FULL` ne servent que si le TLR est là et le champ vide. Une note de prose le dit.
+- Réponse 400 : le Pilot ID mémorisé est oublié et redemandé au clic suivant, sinon un identifiant faux bloquait l'import pour de bon. Autre statut : toast `SimBrief indisponible (HTTP n)`.
+- OFP en livres (`params.units`) : masses converties en kg, avec une note. METAR : vent en MPS converti en kt, QNH en pouces converti en hPa, motifs ancrés sur un groupe entier (une RVR `R09/0600` n'est pas lue comme température).
+- Composante de vent nulle : `TL000`. SID et STAR sans `general` : premier fix de procédure avant le TOC, dernier après le TOD. Route sans SID : le premier point compte parmi les points hors airway.
+- Type sans gabarit : le message de la consigne, et la section de la feuille reste affichée si elle existe. OFP de l'autre famille : la feuille s'affiche comme avant, avec une ligne qui renvoie à l'autre onglet.
+- Barres admises par le test : la liste de la consigne, plus `ddd/ff` (vent METAR, format du §4) et `OFF/APU` (valeur du §15).
+- Export : sous le tableau, « Valeurs à confirmer à l'écran » avec les notes et leur marqueur (`[OFP]`, `[CALC]`, `[SIM]`), puis le paragraphe « Chargement dans IF » du gabarit, comme le demande le §A.6.
+
+### Contrôles
+
+Mesuré dans Chrome headless, page servie en local (`http://127.0.0.1`) depuis un export LF de l'index, identique à ce qui est poussé ; la même mesure sur HEAD pour le contrôle 7.
+
+| Contrôle | Résultat |
+|---|---|
+| 1 · Import, page sans feuille | **passé** : `prompt` affiché, appel `userid=1312837&json=v2&client=saisie-vol-if` **non bloqué par le navigateur (CORS ouvert)**, OFP N388SB LFPG-DXXX importé, pastille `OFP N388SB · 29NOV`, onglet A380-800 FMS à 79 lignes depuis l'OFP seul. Repli fichier : `DLH860_EDDM-LFMN_A20N_v2.json`, 39 lignes dans FMS Airbus, deux boutons d'export. Aucune erreur console. SimBrief a reçu deux appels réels : un premier lancement a été coupé par le délai du shell après l'appel |
+| 2 · Feuille du vol en plus | **passé** : feuille test dont deux cellules diffèrent de l'OFP ; 39 lignes, écart sur CRZ TEMP et ZFW seulement, les 37 autres sans marque |
+| 3 · Nouveau vol | **passé** : OFP, pastille et clé de stockage effacés, Pilot ID gardé ; clic suivant sans `prompt` (réponse simulée, même URL). Réponse 400 simulée : toast « SimBrief a refusé : vérifier le Pilot ID », OFP inchangé. Appel bloqué simulé : toast « Appel bloqué par le navigateur : charger le fichier JSON » |
+| 4 · Export recollé dans une feuille | **passé** : DLH860 relu à 39 lignes, N388SB à 79, aucun écart, aucun « attendu », bandeau identique à celui de la feuille sans section. Téléchargement nommé `saisie_fms_DLH860_EDDM-LFMN.md`. La copie est refusée en headless (pas de presse-papiers) et le toast renvoie vers Télécharger |
+| 5 · `node tests/ofp_decode.test.js` | **passé** : 784 contrôles, 0 échec. Sur une copie volontairement faussée (arrondi des tonnes, un libellé), 16 échecs : le test échoue bien |
+| 6 · `.json` par Charger | **passé** : badge REV, dossier, feuille, cases et bandeau identiques avant et après ; JSON illisible et JSON sans OFP refusés, rien ne bouge |
+| 7 · Dossier et cartouches | **passé** : REV 37 reconnu, 32 renvois sur 32 ; deux feuilles REV 27 chargées sur HEAD puis sur ce commit : 140 lignes identiques (cases, cases non résolues, bandeau, badge, blocs aéroport). `git status` : seul `exemples_simbrief/README.md` est suivi dans le dossier |
+| 8 · LF, tiret long | **passé** : `git ls-files --eol` donne `i/lf` pour les 14 fichiers ; aucun tiret long dans les lignes ajoutées |
+| Rendu | captures à 500 px des deux onglets : aucun débordement (`scrollWidth` égal à `clientWidth`) |
+
+### Points laissés ouverts
+
+- **CORS** : constaté ouvert depuis `127.0.0.1` ; à confirmer au premier clic sur le site publié, la mécanique est la même.
+- **Coordonnées dans IF** : la page écrit `4635N/01139E`, le tutoriel `0911N/12434`, sans lettre de longitude. À trancher au prochain vol famille A320 ; une note le rappelle sous la section.
+- **MAG WIND** : vent du METAR en direction vraie, non converti en magnétique ; une note le rappelle sous chaque section A388.
+- Le Pilot ID ne se change qu'après un refus 400, ou en vidant le stockage du site : pas de bouton dédié.

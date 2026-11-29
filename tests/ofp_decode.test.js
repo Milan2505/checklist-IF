@@ -1,0 +1,277 @@
+/* ============================================================
+   TESTS DU DECODEUR OFP SIMBRIEF
+   node tests/ofp_decode.test.js : sans dependance, sortie 1 au moindre
+   echec. Lit les fixtures locales de exemples_simbrief/ (hors git).
+   1 · libelles et modes des deux tables, relus dans les gabarits ;
+   2 · chaque *.json : nombre de lignes, cellules, barres, masses ;
+   3 · DLH860 EDDM-LFMN (A20N) et N388SB LFPG-DXXX (A388) : valeurs
+       relevees dans l'OFP texte LIDO du meme vol ;
+   4 · tolerance de forme (json=1, degagement en objet, TLR absent),
+       sur des copies modifiees des fixtures, jamais un JSON fabrique ;
+   5 · la section exportee, relue par saisieFms de js/fms.js.
+============================================================ */
+'use strict';
+const fs = require('fs');
+const path = require('path');
+const vm = require('vm');
+
+const RACINE = path.join(__dirname, '..');
+const MAP = require(path.join(RACINE, 'js/data/ofp_map.js'));
+const OFP = require(path.join(RACINE, 'js/ofp.js'));
+
+let passes = 0, echecs = 0;
+function ok(cond, msg){
+  if(cond){ passes++; return; }
+  echecs++;
+  console.log('  ÉCHEC · '+msg);
+}
+function egal(obtenu, attendu, msg){
+  ok(obtenu === attendu, msg+' : attendu « '+attendu+' », obtenu « '+obtenu+' »');
+}
+const lire = f=> fs.readFileSync(path.join(RACINE, f), 'utf8').replace(/\r\n/g, '\n');
+const sansControle = v=> String(v).replace(/^contrôle\s*:\s*/, '');
+/* valeur d'une ligne, sans le prefixe « contrôle : » */
+function val(L, page, champ){
+  const r = L.rows.find(x=> x.page === page && x.champ === champ);
+  return r ? sansControle(r.cell) : '(ligne absente : '+page+' · '+champ+')';
+}
+
+/* ------------------------------------------------------------
+   1 · LES TABLES CONTRE LES GABARITS
+   Tableau a trois colonnes sous le titre, lu tel quel. Mode : le
+   gabarit dit « contrôle : » pour une valeur importee, « texte fixe : »
+   pour un texte a reprendre mot pour mot.
+------------------------------------------------------------ */
+function gabarit(txt, titre){
+  const l = txt.split('\n');
+  const d = l.findIndex(x=> titre.test(x));
+  const rows = [];
+  if(d < 0) return rows;
+  let k = d + 1;
+  while(k < l.length && !/^\s*\|/.test(l[k])) k++;
+  for(k += 2; k < l.length && /^\s*\|/.test(l[k]); k++){
+    const c = l[k].trim().replace(/^\||\|$/g, '').split('|').map(x=> x.trim());
+    rows.push({ p:c[0], c:c[1], cell:c[2] });
+  }
+  return rows;
+}
+function compareGabarit(nom, map, rows){
+  console.log('· '+nom+' : '+map.length+' entrées, '+rows.length+' lignes au gabarit');
+  egal(map.length, rows.length, nom+' : nombre de lignes');
+  rows.forEach((g, i)=>{
+    const e = map[i];
+    if(!e){ ok(false, nom+' ligne '+(i+1)+' absente de la table'); return; }
+    egal(e.p, g.p, nom+' ligne '+(i+1)+' : page');
+    egal(e.c, g.c, nom+' ligne '+(i+1)+' : champ');
+    if(/^contrôle\s*:/.test(g.cell))
+      egal(e.m, 'controle', nom+' ligne '+(i+1)+' ('+g.c+') : mode');
+    else
+      ok(e.m !== 'controle', nom+' ligne '+(i+1)+' ('+g.c+') : le gabarit ne dit pas « contrôle : »');
+    const fixe = g.cell.match(/^texte fixe\s*:\s*(.*)$/);
+    if(fixe){
+      egal(e.m, 'fixe', nom+' ligne '+(i+1)+' ('+g.c+') : mode');
+      egal(e.v, fixe[1], nom+' ligne '+(i+1)+' ('+g.c+') : texte fixe');
+    }
+  });
+}
+compareGabarit('A320 · §2.5 de briefing.md', MAP.OFP_MAP_A320,
+  gabarit(lire('briefing.md'), /^###\s+2\.5\b/));
+compareGabarit('A388 · §15 de page_A380-800_FMS.md', MAP.OFP_MAP_A388,
+  gabarit(lire('page_A380-800_FMS.md'), /^##\s+15\./));
+
+/* ------------------------------------------------------------
+   2 · CHAQUE FIXTURE
+------------------------------------------------------------ */
+/* « / » admis seulement dans ces formats, sur la valeur entiere */
+const BARRE_OK = [
+  /^FL\d{3}\/-?\d{1,2}$/,                                          /* FL###/<temp> */
+  /^[A-Z]{1,3}\d{1,4}[A-Z]?\/[A-Z0-9]{2,5}( [A-Z]{1,3}\d{1,4}[A-Z]?\/[A-Z0-9]{2,5})*$/, /* VIA/TO */
+  /^[A-Z0-9]{2,11}\/FL\d{3}( [A-Z0-9]{2,11}\/FL\d{3})*$/,            /* FIX/FL### */
+  /^\d{4}[NS]\/\d{5}[EW]$/,                                         /* coordonnées */
+  /^250 \/ 10000$/,                                                 /* CLB SPD LIM */
+  /^(\d{3}|VRB)\/\d{2,3}$/,                                         /* vent METAR ddd/ff */
+  /^OFF\/APU$/                                                      /* PACKS, valeur du gabarit §15 */
+];
+const MASSES = ['ZFW','BLOCK','TAXI','RTE RSV','FINAL','MIN FUEL AT DEST','TRIP','TOW','LW','EXTRA'];
+const ctxVide = { values:{}, sheet:null };
+
+const DOSSIER = path.join(RACINE, 'exemples_simbrief');
+const fichiers = fs.existsSync(DOSSIER) ? fs.readdirSync(DOSSIER).filter(f=> /\.json$/i.test(f)).sort() : [];
+ok(fichiers.length > 0, 'aucun fichier .json dans exemples_simbrief/');
+const parIndicatif = {};
+
+fichiers.forEach(f=>{
+  const j = JSON.parse(fs.readFileSync(path.join(DOSSIER, f), 'utf8'));
+  const n = OFP.ofpNormaliser(j);
+  ok(!!n, f+' : OFP non reconnu');
+  if(!n) return;
+  const table = OFP.ofpTable(n.type);
+  const L = OFP.ofpLignes(n, ctxVide);
+  console.log('· '+f+' : type '+n.type+', table '+table+', '+(L ? L.rows.length : 0)+' lignes');
+  ok(table === 'A320' || table === 'A388', f+' : type '+n.type+' sans gabarit');
+  if(!L) return;
+  egal(L.rows.length, table === 'A388' ? 79 : 39, f+' : nombre de lignes');
+  L.rows.forEach((r, i)=>{
+    const c = r.cell, v = sansControle(c), ou = f+' ligne '+(i+1)+' ('+r.page+' · '+r.champ+')';
+    ok(typeof c === 'string' && c.trim() !== '' && v.trim() !== '', ou+' : cellule vide');
+    ok(c.indexOf('|') < 0, ou+' : barre verticale dans « '+c+' »');
+    if(v.indexOf('/') >= 0 && r.mode !== 'fixe')
+      ok(BARRE_OK.some(re=> re.test(v)), ou+' : « / » hors format autorisé dans « '+v+' »');
+    if(MASSES.indexOf(r.champ) >= 0 || (r.page === 'FUEL&LOAD' && r.champ === 'ALTN'))
+      ok(v === 'NIL' || /^\d+\.\d$/.test(v), ou+' : masse hors tonnes à une décimale : « '+v+' »');
+  });
+  const d = OFP.ofpDerive(n);
+  if(d.v1 && d.vr && d.v2)
+    ok(+d.v1 <= +d.vr && +d.vr <= +d.v2, f+' : V1 <= VR <= V2 ('+d.v1+' '+d.vr+' '+d.v2+')');
+  parIndicatif[n.callsign] = { n:n, j:j, d:d, L:L };
+});
+
+/* ------------------------------------------------------------
+   3 · VALEURS RELEVEES DANS LE TEXTE LIDO DU MEME VOL
+   Les lignes absentes du gabarit A320 (carburant detaille, GA, METAR...)
+   se lisent par la table A388 appliquee au meme OFP : memes fonctions.
+------------------------------------------------------------ */
+function verifier(nom, L, attendus){
+  Object.keys(attendus).forEach(k=>{
+    const [page, champ] = k.split(' · ');
+    egal(val(L, page, champ), attendus[k], nom+' · '+k);
+  });
+}
+
+const dlh = parIndicatif.DLH860;
+ok(!!dlh, 'fixture DLH860 absente');
+if(dlh){
+  console.log('· DLH860 EDDM-LFMN, A20N : valeurs du LIDO');
+  verifier('DLH860', dlh.L, {
+    'INIT · FROM':'EDDM', 'INIT · TO':'LFMN', 'INIT · ALTN':'LFML', 'INIT · FLT NBR':'DLH860',
+    'INIT · COST INDEX':'46', 'INIT · CRZ FL':'FL350', 'INIT · CRZ TEMP':'-58',
+    'INIT 2/2 · ZFW':'61.7', 'INIT 2/2 · BLOCK':'5.5',
+    'PERF TAKE OFF · RWY':'08L', 'PERF TAKE OFF · V1':'162', 'PERF TAKE OFF · VR':'162',
+    'PERF TAKE OFF · V2':'163', 'PERF TAKE OFF · FLAPS/THS':'1', 'PERF TAKE OFF · FLEX TO TEMP':'67',
+    'DEPARTURE · RWY':'08L', 'DEPARTURE · SID':'TURB7Q', 'DEPARTURE · TRANS':'NONE',
+    'AIRWAYS · Route':'Y107/TOBSO Z185/BORDI',
+    'F-PLN · Points hors airway':'BAKOR ATPED LUSIL EVANO ENOBA',
+    'F-PLN · Points en coordonnées':'4635N/01139E',
+    'ARRIVAL · APPR':'vide', 'ARRIVAL · VIA':'NONE', 'ARRIVAL · STAR':'BORD8R',
+    'VERT REV · ALT CSTR':'TOC FL350', 'F-PLN · DIST':'473',
+    'PERF APPR · ILS':'vide', 'PERF APPR · TRANS LVL':'FL060', 'PERF APPR · VAPP':'140',
+    'PERF APPR · LDG CONF':'FULL', 'RAD NAV · VOR1/ILS':'vide', 'RAD NAV · CRS':'223',
+    'HOLD · Point':'vide'
+  });
+  const L388 = OFP.ofpLignes(dlh.n, ctxVide, 'A388');
+  verifier('DLH860 (table A388)', L388, {
+    'FUEL&LOAD · TAXI':'0.2', 'FUEL&LOAD · TRIP':'2.9', 'FUEL&LOAD · RTE RSV':'0.5',
+    'FUEL&LOAD · ALTN':'1.0', 'FUEL&LOAD · FINAL':'0.9', 'FUEL&LOAD · MIN FUEL AT DEST':'1.9',
+    'FUEL&LOAD · TOW':'67.0', 'FUEL&LOAD · LW':'64.1', 'FUEL&LOAD · PAX NBR':'166',
+    'CRZ · STEP ALTS':'vide', 'INIT · TRIP WIND':'HD006', 'INIT · TROPO':'39713',
+    'INIT · ALTN RTE':'LANK8X LANKO LANK1G',
+    'T.O · TRANS':'5000', 'CLB · TRANS':'5000', 'T.O · THR RED':'3000', 'T.O · ACCEL':'4500',
+    'GA · THR RED':'1500', 'GA · ACCEL':'3000',
+    'T.O · FLAPS':'1', 'T.O · Poussée':'FLEX', 'T.O · Température FLEX':'67', 'T.O · PACKS':'ON',
+    'APPR · MAG WIND':'330/11', 'APPR · OAT':'11', 'APPR · QNH':'1026'
+  });
+  egal(dlh.d.rwyArr, '22R', 'DLH860 · piste arrivée');
+  egal(dlh.d.vref, '135', 'DLH860 · VREF (distance_dry)');
+  /* le LIDO tronque les vitesses : le JSON ne doit pas */
+  ok(/^EDDM\s+08L\s.*\s62 62 63\s/m.test(lire('exemples_simbrief/DLH860_EDDM-LFMN_LIDO.txt')),
+     'DLH860 · la ligne TAKEOFF DATA du LIDO tronque bien les vitesses (62 62 63)');
+}
+
+const n388 = parIndicatif.N388SB;
+ok(!!n388, 'fixture N388SB absente');
+if(n388){
+  console.log('· N388SB LFPG-DXXX, A388 : valeurs du LIDO');
+  verifier('N388SB', n388.L, {
+    'INIT · FLT NBR':'N388SB', 'INIT · FROM':'LFPG', 'INIT · TO':'DXXX', 'INIT · ALTN':'DXNG',
+    'INIT · ALTN RTE':'AMSO2S AMSOM UR983 PAMPA UB726 KILMO DCT',
+    'INIT · CI':'200', 'INIT · CRZ FL':'FL370', 'INIT · CRZ TEMP':'-57', 'INIT · TROPO':'45573',
+    'INIT · TRIP WIND':'HD025',
+    'FUEL&LOAD · ZFW':'325.9', 'FUEL&LOAD · BLOCK':'82.9', 'FUEL&LOAD · TAXI':'1.0',
+    'FUEL&LOAD · RTE RSV':'3.3', 'FUEL&LOAD · RTE RSV %':'5.0',
+    'FUEL&LOAD · ALTN':'7.8', 'FUEL&LOAD · FINAL':'4.8', 'FUEL&LOAD · MIN FUEL AT DEST':'12.6',
+    'FUEL&LOAD · TRIP':'66.0', 'FUEL&LOAD · TOW':'407.8', 'FUEL&LOAD · LW':'341.8',
+    'FUEL&LOAD · EXTRA':'0.0', 'FUEL&LOAD · PAX NBR':'392',
+    'DEPARTURE · RWY':'27L', 'DEPARTURE · SID':'ERIX7A', 'DEPARTURE · TRANS':'NONE',
+    'ARRIVAL · STAR':'ONVA1L', 'ARRIVAL · APPR':'ILS22',
+    'CRZ · STEP ALTS':'ETAMO/FL390 CHE/FL380 EKRAK/FL400 PILTI/FL410',
+    'T.O · V1':'137', 'T.O · VR':'155', 'T.O · V2':'158',
+    'T.O · Poussée':'FLEX', 'T.O · Température FLEX':'71', 'T.O · FLAPS':'1',
+    'T.O · PACKS':'ON', 'T.O · ANTI-ICE':'ENG ONLY',
+    'T.O · THR RED':'1900', 'T.O · ACCEL':'3400', 'T.O · TRANS':'5000', 'T.O · EO ACCEL':'3400',
+    'DES · TRANS':'FL041', 'APPR · TRANS':'FL041',
+    'GA · THR RED':'1600', 'GA · ACCEL':'3100', 'GA · TRANS':'3100', 'GA · EO ACCEL':'3100',
+    'APPR · MAG WIND':'200/10', 'APPR · OAT':'32', 'APPR · QNH':'1013',
+    'APPR · CONF':'FULL', 'APPR · VAPP':'132', 'APPR · BARO':'NIL',
+    'FUEL&LOAD · ZFWCG':'NIL', 'T.O · THS FOR':'NIL'
+  });
+  egal(n388.d.rwyArr, '22', 'N388SB · piste arrivée');
+  egal(n388.d.vref, '127', 'N388SB · VREF');
+  /* BARO : la DA du panneau Valeurs passe avant la feuille */
+  egal(val(OFP.ofpLignes(n388.n, { values:{ da:'280' }, sheet:null }), 'APPR', 'BARO'), '280', 'N388SB · BARO depuis ctx.values.da');
+  egal(val(OFP.ofpLignes(n388.n, { values:{}, sheet:[{ page:'APPR', champ:'BARO', saisie:'350' }] }), 'APPR', 'BARO'),
+       '350', 'N388SB · BARO depuis la feuille');
+}
+
+/* ------------------------------------------------------------
+   4 · TOLERANCE DE FORME
+------------------------------------------------------------ */
+if(dlh){
+  console.log('· tolérance de forme, sur copies de DLH860');
+  const copie = ()=> JSON.parse(JSON.stringify(dlh.j));
+  const ref = OFP.ofpLignes(dlh.n, ctxVide).rows.map(r=> r.cell).join('\n');
+
+  let j = copie();
+  j.navlog = { fix:j.navlog };                      /* json=1 */
+  j.alternate = j.alternate[0];                     /* degagement en objet */
+  j.tlr.takeoff.runway = j.tlr.takeoff.runway.find(r=> r.identifier === '08L');
+  egal(OFP.ofpLignes(OFP.ofpNormaliser(j), ctxVide).rows.map(r=> r.cell).join('\n'), ref,
+       'navlog en objet, alternate en objet, une seule piste : mêmes lignes');
+
+  j = copie(); delete j.tlr;
+  const sansTlr = OFP.ofpLignes(OFP.ofpNormaliser(j), ctxVide);
+  ['V1','VR','V2','FLAPS/THS','FLEX TO TEMP'].forEach(c=> egal(val(sansTlr, 'PERF TAKE OFF', c), 'NIL', 'sans TLR · '+c));
+  ['ILS','VAPP','LDG CONF'].forEach(c=> egal(val(sansTlr, 'PERF APPR', c), 'NIL', 'sans TLR · '+c));
+  egal(val(sansTlr, 'INIT', 'COST INDEX'), '46', 'sans TLR · le reste ne bouge pas');
+  ok(sansTlr.notes.some(t=> /Analyse de piste absente/.test(t)), 'sans TLR : note de prose');
+
+  j = copie(); delete j.general.sid_ident; delete j.general.star_ident;
+  const nav = OFP.ofpNormaliser(j);
+  egal(nav.sid, 'TURB7Q', 'SID lue dans le navlog');
+  egal(nav.star, 'BORD8R', 'STAR lue dans le navlog');
+
+  j = copie(); j.params.units = 'lbs'; j.weights.est_zfw = '135935';
+  egal(OFP.ofpDerive(OFP.ofpNormaliser(j)).zfw, '61.7', 'OFP en livres : 135935 lb donne 61.7 t');
+
+  ok(OFP.ofpNormaliser({ fetch:{ status:'Error' } }) === null, 'JSON sans OFP : refusé');
+  egal(OFP.ofpTable('B738'), null, 'type sans gabarit');
+  egal(OFP.OFP_FMT.coord(46.9999, -0.5), '4700N/00030W', 'coordonnées : minute 60 reportée, ouest');
+  egal(OFP.ofpMetar('KJFK 291051Z 00000KT 10SM M05/M10 A3002').qnh, '1017', 'QNH en pouces converti');
+  egal(OFP.ofpMetar('XXXX 291051Z VRB02KT R09/0600 9999 07/02 Q1020').oat, '7', 'RVR R09/0600 ignorée');
+  egal(OFP.ofpMetar('XXXX 291051Z VRB02KT 9999 07/02 Q1020').wind, 'VRB/02', 'vent variable');
+}
+
+/* ------------------------------------------------------------
+   5 · EXPORT RELU PAR LA PAGE
+   saisieFms est celle de js/fms.js, executee telle quelle.
+------------------------------------------------------------ */
+const bac = { console:console };
+vm.createContext(bac);
+vm.runInContext(lire('js/fms.js'), bac);
+Object.keys(parIndicatif).forEach(k=>{
+  const { n, L } = parIndicatif[k];
+  const txt = OFP.ofpSection(n, ctxVide);
+  const motif = L.table === 'A388' ? /^## SAISIE FMS A388\b/ : /^## SAISIE FMS (A318|A319|A320|A321|A19N|A20N|A21N)\b/;
+  const s = bac.saisieFms(txt, motif);
+  ok(!!s, k+' · export : section non relue');
+  if(!s) return;
+  egal(s.rows.length, L.rows.length, k+' · export relu : nombre de lignes');
+  egal(s.rows.map(r=> r.saisie).join('\n'), L.rows.map(r=> r.cell).join('\n'), k+' · export relu : cellules identiques');
+  ok(txt.split('\n')[0] === L.titre, k+' · export : titre « '+L.titre+' »');
+  ok(txt.indexOf('Valeurs à confirmer à l\'écran :') >= 0 && txt.indexOf('**Chargement dans IF.**') >= 0,
+     k+' · export : prose sous le tableau');
+  egal(OFP.ofpNomFichier(n), 'saisie_fms_'+n.callsign+'_'+n.orig+'-'+n.dest+'.md', k+' · nom du fichier');
+});
+
+console.log('\n'+passes+' contrôle'+(passes > 1 ? 's' : '')+' passé'+(passes > 1 ? 's' : '')+', '+
+            echecs+' échec'+(echecs > 1 ? 's' : ''));
+process.exit(echecs ? 1 : 0);

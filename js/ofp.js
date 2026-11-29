@@ -1,0 +1,592 @@
+/* ============================================================
+   DECODEUR OFP SIMBRIEF
+   Lit l'OFP SimBrief au format JSON (bouton Importer l'OFP, ou fichier
+   .json par Charger le briefing) et remplit les deux sections SAISIE
+   FMS a cote de ce que la feuille du vol annoncait.
+   L'OFP ne passe ni par applyDoc ni par le parseur : il ne touche ni au
+   badge REV, ni au dossier, ni a la feuille, ni aux cases. Aucune cle au
+   registre, rien dans FIELDS.
+   Tout acces au JSON passe par ce fichier. Les fonctions pures (lecture,
+   formats, lignes, export) se chargent aussi sous Node, pour
+   tests/ofp_decode.test.js ; la partie navigateur ne s'execute que si
+   la page est la.
+   Depend de : data/ofp_map.js ; dans la page, state.js, dom.js,
+   render.js (esc), ui.js (toast), fms.js (saisieFms, FMS_SECTION),
+   fmsairbus.js (FA_SECTION), briefing.js (paintBadge).
+============================================================ */
+/* ------------------------------------------------------------
+   POINT DE RECUPERATION (doc Navigraph, fetching-ofp-data)
+   Regles SimBrief : un appel par clic de l'utilisateur, jamais au
+   chargement de la page, jamais de sondage periodique. Un site qui
+   appelle trop est banni par le pare-feu.
+------------------------------------------------------------ */
+const OFP_URL = 'https://www.simbrief.com/api/xml.fetcher.php';
+const OFP_CLIENT = 'saisie-vol-if';
+/* version de l'objet normalise garde en stockage : un objet d'une autre
+   version est ignore au chargement, il faut reimporter */
+const OFP_VERSION = 1;
+const OFP_MOIS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+
+/* ============================================================
+   1 · LECTURE TOLERANTE DU JSON
+   Rien n'est suppose : chaque acces tolere l'absence et rend null.
+============================================================ */
+/* nombre, meme ecrit en chaine avec zero de tete (« 05000 ») ; sinon null */
+function ofpNum(x){
+  if(x === null || x === undefined) return null;
+  if(typeof x === 'number') return isFinite(x) ? x : null;
+  if(typeof x !== 'string') return null;
+  const s = x.trim();
+  return /^[+-]?(\d+(\.\d*)?|\.\d+)$/.test(s) ? Number(s) : null;
+}
+/* texte non vide, sinon null */
+function ofpTxt(x){
+  if(typeof x === 'number') return String(x);
+  if(typeof x !== 'string') return null;
+  const s = x.trim();
+  return s ? s : null;
+}
+/* texte, vide compris : '' dit « SimBrief ne donne rien », null « champ absent » */
+function ofpBrut(x){
+  if(typeof x === 'number') return String(x);
+  return typeof x === 'string' ? x.trim() : null;
+}
+function ofpListe(x){
+  if(Array.isArray(x)) return x;
+  return (x && typeof x === 'object') ? [x] : [];
+}
+/* navlog : tableau en json=v2, objet { fix:[...] } en json=1 */
+function ofpFixes(j){
+  const nl = j && j.navlog;
+  if(Array.isArray(nl)) return nl;
+  return nl && typeof nl === 'object' ? ofpListe(nl.fix) : [];
+}
+/* alternate : tableau en json=v2 meme avec un seul degagement, objet ailleurs */
+function ofpAltn(j){
+  const a = ofpListe(j && j.alternate)[0];
+  return a && typeof a === 'object' ? a : null;
+}
+/* la piste prevue dans la liste du TLR : celle des conditions, sinon plan_rwy */
+function ofpPiste(bloc, planRwy){
+  if(!bloc || typeof bloc !== 'object') return null;
+  const liste = ofpListe(bloc.runway);
+  const ids = [ofpTxt(bloc.conditions && bloc.conditions.planned_runway), ofpTxt(planRwy)];
+  for(const id of ids){
+    if(!id) continue;
+    const r = liste.find(x=> x && ofpTxt(x.identifier) === id);
+    if(r) return r;
+  }
+  return null;
+}
+function ofpVrai(x){ return x === true || ofpNum(x) === 1; }
+
+/* ------------------------------------------------------------
+   NORMALISATION : un objet plat de valeurs typees, sans le Pilot ID ni
+   le nom du capitaine. C'est lui qui se garde dans state.ofp.
+   Masses en kg : un OFP en lb (params.units) est converti.
+------------------------------------------------------------ */
+function ofpNormaliser(j){
+  if(!j || typeof j !== 'object') return null;
+  const g = j.general || {}, or = j.origin || {}, de = j.destination || {};
+  const al = ofpAltn(j), at = j.atc || {}, ac = j.aircraft || {}, pa = j.params || {};
+  const fu = j.fuel || {}, we = j.weights || {}, ti = j.times || {}, wx = j.weather || {};
+  const callsign = ofpTxt(at.callsign) ||
+    ((ofpTxt(g.icao_airline) || '') + (ofpTxt(g.flight_number) || '')) || null;
+  const orig = ofpTxt(or.icao_code), dest = ofpTxt(de.icao_code);
+  if(!callsign && !orig && !dest) return null;          /* ce n'est pas un OFP */
+
+  const lb = /^lb/i.test(ofpTxt(pa.units) || '');
+  const kg = x=>{ const v = ofpNum(x); return v === null ? null : (lb ? v * 0.45359237 : v); };
+
+  const fixes = ofpFixes(j);
+  const toc = fixes.find(f=> f && ofpTxt(f.ident) === 'TOC') || null;
+  const iToc = fixes.indexOf(toc);
+  const iTod = fixes.findIndex(f=> f && ofpTxt(f.ident) === 'TOD');
+  /* SID et STAR : general, sinon via_airway du premier fix de procedure avant
+     le TOC et du dernier apres le TOD */
+  const proc = fixes.map((f,i)=> ({ f:f, i:i })).filter(x=> x.f && ofpVrai(x.f.is_sid_star));
+  const sidNav = proc.find(x=> iToc < 0 || x.i < iToc);
+  const starNav = proc.slice().reverse().find(x=> iTod < 0 || x.i > iTod);
+
+  /* route : general.route ; a defaut celle de l'ATC, sans son groupe vitesse/niveau */
+  let route = ofpTxt(g.route) || ofpTxt(g.route_navigraph);
+  if(!route && ofpTxt(at.route)) route = ofpTxt(at.route).replace(/^[NKM]\d{3,4}[FASM]\d{3,4}\s+/, '');
+
+  const tlr = j.tlr && typeof j.tlr === 'object' ? j.tlr : null;
+  const rTo = tlr ? ofpPiste(tlr.takeoff, or.plan_rwy) : null;
+  const rLd = tlr ? ofpPiste(tlr.landing, de.plan_rwy) : null;
+  const lnd = tlr && tlr.landing && typeof tlr.landing === 'object' ? tlr.landing : null;
+
+  return {
+    v: OFP_VERSION,
+    callsign: callsign,
+    type: ofpTxt(ac.icaocode) || ofpTxt(ac.icao_code),
+    orig: orig, dest: dest,
+    altn: al ? ofpTxt(al.icao_code) : null,
+    altnRoute: al ? ofpBrut(al.route) : null,
+    ci: ofpNum(g.costindex),
+    initAlt: ofpNum(g.initial_altitude),
+    tropo: ofpNum(g.avg_tropopause),
+    windComp: ofpNum(g.avg_wind_comp),
+    routeDist: ofpNum(g.route_distance),
+    route: route,
+    sid: ofpTxt(g.sid_ident) || (sidNav ? ofpTxt(sidNav.f.via_airway) : null),
+    sidTrans: ofpTxt(g.sid_trans),
+    star: ofpTxt(g.star_ident) || (starNav ? ofpTxt(starNav.f.via_airway) : null),
+    starTrans: ofpTxt(g.star_trans),
+    steps: ofpBrut(g.stepclimb_string),
+    toc: toc ? { lat:ofpNum(toc.pos_lat), lon:ofpNum(toc.pos_long), oat:ofpNum(toc.oat) } : null,
+    lb: lb,
+    m: {
+      zfw:kg(we.est_zfw), ramp:kg(fu.plan_ramp), taxi:kg(fu.taxi), trip:kg(fu.enroute_burn),
+      cont:kg(fu.contingency), altn:kg(fu.alternate_burn), reserve:kg(fu.reserve),
+      extra:kg(fu.extra), tow:kg(we.est_tow), ldw:kg(we.est_ldw)
+    },
+    pax: ofpNum(we.pax_count),
+    rwyDep: ofpTxt(or.plan_rwy),
+    rwyArr: ofpTxt(de.plan_rwy) || (lnd && lnd.conditions ? ofpTxt(lnd.conditions.planned_runway) : null),
+    origElev: ofpNum(or.elevation), origTransAlt: ofpNum(or.trans_alt),
+    destElev: ofpNum(de.elevation), destTransAlt: ofpNum(de.trans_alt), destTransLvl: ofpNum(de.trans_level),
+    to: rTo ? {
+      v1:ofpNum(rTo.speeds_v1), vr:ofpNum(rTo.speeds_vr), v2:ofpNum(rTo.speeds_v2),
+      flap:ofpTxt(rTo.flap_setting), thrust:ofpTxt(rTo.thrust_setting),
+      flex:ofpNum(rTo.flex_temperature), bleed:ofpBrut(rTo.bleed_setting), anti:ofpBrut(rTo.anti_ice_setting)
+    } : null,
+    ldgCond: lnd ? {
+      flap: lnd.conditions ? ofpBrut(lnd.conditions.flap_setting) : null,
+      vref: lnd.distance_dry ? ofpNum(lnd.distance_dry.speeds_vref) : null
+    } : null,
+    ldg: rLd ? {
+      id:ofpTxt(rLd.identifier), ils:ofpBrut(rLd.ils_frequency),
+      crs:ofpNum(rLd.magnetic_course), hw:ofpNum(rLd.headwind_component)
+    } : null,
+    metar: ofpTxt(de.metar) || ofpTxt(wx.dest_metar),
+    genere: ofpTxt(pa.time_generated),
+    airac: ofpTxt(pa.airac),
+    units: ofpTxt(pa.units),
+    depart: ofpTxt(ti.sched_out)
+  };
+}
+function ofpValide(o){ return !!(o && typeof o === 'object' && o.v === OFP_VERSION && o.m); }
+
+/* ============================================================
+   2 · FORMATS (§A.6 du dossier, page_A380-800_FMS.md)
+============================================================ */
+const OFP_FMT = {
+  entier: x=> x === null || x === undefined ? null : String(Math.round(x)),
+  /* tonnes, une decimale, point decimal : 61657 kg donne 61.7 */
+  t: kg=> kg === null || kg === undefined ? null : (Math.round(kg / 100) / 10).toFixed(1),
+  /* FL sur trois chiffres : 35000 ft donne FL350 */
+  fl: ft=> ft === null || ft === undefined ? null : 'FL'+String(Math.round(ft / 100)).padStart(3,'0'),
+  /* entier signe, rien devant le positif : -58 */
+  temp: x=> x === null || x === undefined ? null : String(Math.round(x) + 0),
+  /* composante moyenne : HD si negative, TL sinon, trois chiffres */
+  vent: c=> c === null || c === undefined ? null : (c < 0 ? 'HD' : 'TL')+String(Math.abs(Math.round(c))).padStart(3,'0'),
+  /* reduction et acceleration : elevation + 1500 / + 3000 ft, a la centaine */
+  red: e=> e === null || e === undefined ? null : String(Math.round((e + 1500) / 100) * 100),
+  acc: e=> e === null || e === undefined ? null : String(Math.round((e + 3000) / 100) * 100),
+  cap: x=> x === null || x === undefined ? null : String(Math.round(x)).padStart(3,'0'),
+  /* ddmmX/dddmmY, minutes arrondies : 46.579, 11.642 donne 4635N/01139E */
+  coord: (lat, lon)=>{
+    if(lat === null || lon === null || lat === undefined || lon === undefined) return null;
+    const p = (v, w, pos, neg)=>{
+      const a = Math.abs(v);
+      let deg = Math.floor(a), min = Math.round((a - deg) * 60);
+      if(min === 60){ deg++; min = 0; }
+      return String(deg).padStart(w,'0')+String(min).padStart(2,'0')+(v < 0 ? neg : pos);
+    };
+    return p(lat, 2, 'N', 'S')+'/'+p(lon, 3, 'E', 'W');
+  },
+  /* « ORIG/0350/FIX/0370... » : chaque couple FIX/FL apres le premier */
+  paliers: s=>{
+    if(s === null || s === undefined) return null;
+    const t = String(s).split('/').map(x=> x.trim()).filter(Boolean);
+    const out = [];
+    for(let i = 2; i + 1 < t.length; i += 2){
+      const n = ofpNum(t[i+1]);
+      if(n !== null) out.push(t[i]+'/FL'+String(Math.round(n)).padStart(3,'0'));
+    }
+    return out.length ? out.join(' ') : 'vide';
+  },
+  poussee: s=>{
+    if(!s) return null;
+    if(/FLEX/i.test(s)) return 'FLEX';
+    if(/DERAT|^D-?TO|^D\d/i.test(s)) return 'DERATED';
+    if(/TOGA|^TO$|MAX/i.test(s)) return 'TOGA';
+    return s.toUpperCase();
+  },
+  /* bleed_setting absent : ON */
+  packs: s=> s === null || s === undefined ? 'ON' : (/\bON\b/i.test(s) ? 'ON' : 'OFF/APU'),
+  antiGivre: s=>{
+    if(!s || /OFF/i.test(s)) return 'OFF';
+    if(/WING/i.test(s)) return 'ENG + WING';
+    if(/ENG/i.test(s)) return 'ENG ONLY';
+    return s.toUpperCase();
+  },
+  /* FULL ou CONF3 ; absent : FULL */
+  conf: s=>{
+    if(!s || /FULL/i.test(s)) return 'FULL';
+    if(/3/.test(s)) return 'CONF3';
+    return s.toUpperCase();
+  }
+};
+
+/* METAR : vent ddd/ff (VRB garde), temperature, QNH en hPa */
+function ofpMetar(m){
+  const r = { wind:null, oat:null, qnh:null };
+  if(!m) return r;
+  const v = m.match(/(?:^|\s)(\d{3}|VRB)(\d{2,3})(?:G\d{2,3})?(KT|MPS)(?=\s|$)/);
+  if(v){
+    const f = v[3] === 'MPS' ? Math.round(Number(v[2]) * 1.943844) : Number(v[2]);
+    r.wind = v[1]+'/'+String(f).padStart(2,'0');
+  }
+  const t = m.match(/(?:^|\s)(M?\d{2})\/(?:M?\d{2})?(?=\s|$)/);
+  if(t) r.oat = String(Number(t[1].replace('M','-')) + 0);
+  const q = m.match(/(?:^|\s)Q(\d{4})(?=\s|$)/);
+  if(q) r.qnh = String(Number(q[1]));
+  else{
+    const a = m.match(/(?:^|\s)A(\d{4})(?=\s|$)/);
+    if(a) r.qnh = String(Math.round(Number(a[1]) / 100 * 33.8639));
+  }
+  return r;
+}
+
+/* ------------------------------------------------------------
+   ROUTE : general.route sans la SID en tete ni la STAR en fin, puis
+   VIA/TO pour chaque airway et la liste des points qui suivent un DCT.
+   Sans SID, le premier point se saisit a la main : il compte parmi les
+   points hors airway.
+------------------------------------------------------------ */
+const OFP_PROC = /^[A-Z]{2,5}\d[A-Z]$/;          /* TURB7Q, BORD8R, ONVA1L */
+function ofpRoute(route, sid, star){
+  if(!route) return null;
+  let t = route.split(/\s+/).map(x=> x.replace(/\/.*$/, '')).filter(Boolean);
+  let via = 'DCT';
+  if(t.length && (t[0] === sid || OFP_PROC.test(t[0]))){ t = t.slice(1); via = null; }
+  if(t.length && (t[t.length-1] === star || OFP_PROC.test(t[t.length-1]))) t = t.slice(0, -1);
+  const aw = [], dct = [];
+  let attendPoint = true;
+  t.forEach(x=>{
+    if(attendPoint){
+      if(x === 'DCT'){ via = 'DCT'; return; }
+      if(via === 'DCT') dct.push(x); else if(via) aw.push(via+'/'+x);
+      via = null; attendPoint = false;
+    }else if(x === 'DCT' || /\d/.test(x)){
+      via = x; attendPoint = true;
+    }else{
+      dct.push(x);                                 /* deux points de suite : DCT implicite */
+    }
+  });
+  return { airways:aw, dct:dct };
+}
+
+/* ------------------------------------------------------------
+   VUE FORMATEE : ce que les tables de ofp_map.js lisent. Chaine,
+   'vide', ou null (donnee absente : NIL). undefined pour APPR sans ILS :
+   la ligne se replie sur la feuille.
+------------------------------------------------------------ */
+function ofpDerive(n){
+  const F = OFP_FMT, m = n.m || {}, to = n.to, ld = n.ldg, lc = n.ldgCond;
+  const d = {
+    callsign:n.callsign, orig:n.orig, dest:n.dest, altn:n.altn, type:n.type,
+    altnRoute: n.altnRoute === null ? null : (n.altnRoute || 'DCT'),
+    ci:F.entier(n.ci), crzFl:F.fl(n.initAlt), crzTemp:F.temp(n.toc ? n.toc.oat : null),
+    tropo: n.tropo === null ? '36090' : F.entier(n.tropo),
+    tripWind:F.vent(n.windComp),
+    zfw:F.t(m.zfw), block:F.t(m.ramp), taxi:F.t(m.taxi), trip:F.t(m.trip),
+    rteRsv:F.t(m.cont), altnFuel:F.t(m.altn), final:F.t(m.reserve), extra:F.t(m.extra),
+    tow:F.t(m.tow), lw:F.t(m.ldw),
+    minFuelDest: m.altn === null || m.reserve === null || m.altn === undefined || m.reserve === undefined
+      ? null : F.t(m.altn + m.reserve),
+    rteRsvPct: m.cont === null || m.cont === undefined || !m.trip ? null : (m.cont / m.trip * 100).toFixed(1),
+    pax:F.entier(n.pax),
+    rwyDep:n.rwyDep, rwyArr:n.rwyArr,
+    sid:n.sid, star:n.star,
+    sidTrans:n.sidTrans || 'NONE', starTrans:n.starTrans || 'NONE',
+    routeDist:F.entier(n.routeDist),
+    tocCoord: n.toc ? F.coord(n.toc.lat, n.toc.lon) : 'vide',
+    steps:F.paliers(n.steps),
+    v1: to ? F.entier(to.v1) : null, vr: to ? F.entier(to.vr) : null, v2: to ? F.entier(to.v2) : null,
+    flaps: to ? to.flap : null,
+    thrust: to ? F.poussee(to.thrust) : null,
+    packs: to ? F.packs(to.bleed) : null,
+    antiIce: to ? F.antiGivre(to.anti) : null,
+    thrRedDep:F.red(n.origElev), accelDep:F.acc(n.origElev), transAltDep:F.entier(n.origTransAlt),
+    thrRedArr:F.red(n.destElev), accelArr:F.acc(n.destElev), transAltArr:F.entier(n.destTransAlt),
+    transLvlArr:F.fl(n.destTransLvl),
+    ils: ld ? (ld.ils || 'vide') : null,
+    magCrs: ld ? F.cap(ld.crs) : null,
+    ldgSansIls: !!(ld && !ld.ils),
+    ldgConf: lc ? F.conf(lc.flap) : null,
+    vref: lc ? F.entier(lc.vref) : null
+  };
+  const flex = !!(to && /FLEX/i.test(to.thrust || ''));
+  d.flexOuToga = to ? (flex ? F.entier(to.flex) : 'TOGA') : null;
+  d.flexOuVide = to ? (flex ? F.entier(to.flex) : 'vide') : null;
+  d.apprIls = !ld ? null : (ld.ils && ld.id ? 'ILS'+ld.id : undefined);
+  /* VAPP : VREF + tiers du vent de face, borne entre +5 et +15 ;
+     vent de face negatif ou absent : +5 */
+  if(lc && lc.vref !== null){
+    const hw = ld && ld.hw !== null ? ld.hw : 0;
+    d.vapp = String(Math.round(lc.vref) + Math.min(15, Math.max(5, Math.round(hw / 3))));
+  }else d.vapp = null;
+  /* paliers ; aucun : niveau de croisiere pose sur le TOC */
+  d.altCstr = d.steps && d.steps !== 'vide' ? d.steps : (d.crzFl ? 'TOC '+d.crzFl : null);
+  const r = ofpRoute(n.route, n.sid, n.star);
+  d.airways = r ? (r.airways.length ? r.airways.join(' ') : 'vide') : null;
+  d.pointsDct = r ? (r.dct.length ? r.dct.join(' ') : 'vide') : null;
+  const w = ofpMetar(n.metar);
+  d.metarWind = w.wind; d.metarOat = w.oat; d.metarQnh = w.qnh;
+  return d;
+}
+
+/* ============================================================
+   3 · LIGNES DE LA SECTION SAISIE FMS
+============================================================ */
+function ofpMaps(){
+  if(typeof OFP_MAP_A320 !== 'undefined')
+    return { A320:OFP_MAP_A320, A388:OFP_MAP_A388, familles:OFP_TYPES_A320 };
+  const M = require('./data/ofp_map.js');
+  return { A320:M.OFP_MAP_A320, A388:M.OFP_MAP_A388, familles:M.OFP_TYPES_A320 };
+}
+/* table d'apres aircraft.icaocode ; autre type : null */
+function ofpTable(type){
+  const t = String(type || '').toUpperCase();
+  if(t === 'A388') return 'A388';
+  return ofpMaps().familles.indexOf(t) >= 0 ? 'A320' : null;
+}
+function ofpCle(p, c){ return (String(p)+'|'+String(c)).toLowerCase().replace(/\s+/g,' ').trim(); }
+
+/* une valeur par cellule : jamais de barre, mode controle prefixe */
+function ofpCellule(v, mode){
+  if(v === null || v === undefined) return 'NIL';
+  const s = String(v).replace(/\|/g, ' ').replace(/\s+/g, ' ').trim();
+  if(!s) return 'NIL';
+  if(s === 'vide' || s === 'NIL') return s;
+  return mode === 'controle' ? 'contrôle : '+s : s;
+}
+
+/* ctx : { values: state.values, sheet: lignes de la section de la feuille }.
+   force : 'A320' ou 'A388' pour appliquer une table quel que soit le type. */
+function ofpLignes(n, ctx, force){
+  const table = force || (n && ofpTable(n.type));
+  if(!n || !table) return null;
+  const M = ofpMaps()[table], d = ofpDerive(n);
+  ctx = ctx || {};
+  const feuille = {};
+  (ctx.sheet || []).forEach(r=>{
+    const k = ofpCle(r.page, r.champ);
+    if(!(k in feuille)) feuille[k] = r.saisie;
+  });
+  const notes = [];
+  const rows = M.map(e=>{
+    const v = typeof e.v === 'function' ? e.v(d, ctx) : e.v;
+    let cell;
+    if(v === undefined){
+      const f = feuille[ofpCle(e.p, e.c)];
+      cell = f !== undefined && String(f).trim() ? String(f).trim() : (e.d !== undefined ? e.d : 'NIL');
+    }else cell = ofpCellule(v, e.m === 'feuille' ? 'saisie' : e.m);
+    const t = e.n ? e.n(d) : null;
+    if(t && notes.indexOf(t) < 0) notes.push(t);
+    return { page:e.p, champ:e.c, mode:e.m, cell:cell };
+  });
+  if(!n.to || !n.ldgCond)
+    notes.push('Analyse de piste absente de l\'OFP (désactivée dans SimBrief) : les lignes de performances restent en NIL.');
+  if(n.lb) notes.push('Masses de l\'OFP en livres, converties en kg puis en tonnes `[CALC]`.');
+  return {
+    table:table, type:n.type, rows:rows, notes:notes,
+    titre: table === 'A388' ? '## SAISIE FMS A388 (§7.A)' : '## SAISIE FMS '+n.type+' (§2.5)'
+  };
+}
+
+/* ------------------------------------------------------------
+   EXPORT : la section complete, au format du gabarit, a coller dans la
+   feuille a la place de l'ancienne (§A.6 : titre, avertissement,
+   tableau a trois colonnes, valeurs a confirmer, chargement dans IF).
+------------------------------------------------------------ */
+function ofpDate(iso){
+  let s = iso;
+  if(s && /^\d+$/.test(s)) s = new Date(Number(s) * 1000).toISOString();   /* json=1 : horodatage */
+  const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  return m ? m[3]+'/'+m[2]+'/'+m[1]+' à '+m[4]+':'+m[5] : null;
+}
+function ofpSection(n, ctx){
+  const L = ofpLignes(n, ctx);
+  if(!L) return null;
+  const quand = ofpDate(n.genere);
+  const gab = L.table === 'A388' ? 'du gabarit §15 de `page_A380-800_FMS.md`' : 'du gabarit §2.5 du dossier';
+  const out = [
+    L.titre, '',
+    '⚠ Section produite par la page depuis l\'OFP SimBrief '+(n.callsign || '')+' '+
+      (n.orig || '')+'-'+(n.dest || '')+(quand ? ', généré le '+quand+' UTC' : '')+' (§A.6). '+
+      'Une valeur par cellule, au format de saisie du FMS (tonnes à une décimale) ; '+
+      '`contrôle : <valeur>` pour ce qui est importé ou calculé ; `vide` pour ce qui reste vide ; '+
+      '`NIL` pour ce que l\'OFP ne fournit pas. Les '+L.rows.length+' lignes ci-dessous sont celles '+gab+', dans cet ordre.',
+    '',
+    '| Page FMS | Champ | Saisie |',
+    '|---|---|---|'
+  ];
+  L.rows.forEach(r=> out.push('| '+r.page+' | '+r.champ+' | '+r.cell+' |'));
+  out.push('', 'Valeurs à confirmer à l\'écran :', '');
+  L.notes.forEach(t=> out.push('- '+t));
+  out.push('', '**Chargement dans IF.** Passagers à environ 77 kg chacun dans IF : fret à ajouter en soute pour retrouver la charge utile de SimBrief.');
+  return out.join('\n')+'\n';
+}
+function ofpNomFichier(n){
+  const s = x=> String(x || 'NIL').replace(/[^A-Za-z0-9]/g, '');
+  return 'saisie_fms_'+s(n.callsign)+'_'+s(n.orig)+'-'+s(n.dest)+'.md';
+}
+
+if(typeof module !== 'undefined' && module.exports){
+  module.exports = { ofpNum, ofpFixes, ofpAltn, ofpNormaliser, ofpValide, ofpDerive, ofpRoute, ofpMetar,
+                     ofpTable, ofpLignes, ofpCellule, ofpCle, ofpSection, ofpNomFichier, OFP_FMT, OFP_VERSION };
+}
+
+/* ============================================================
+   4 · DANS LA PAGE
+============================================================ */
+/* « OFP DLH860 · 29NOV » : jour et mois lus dans times.sched_out */
+function ofpChip(){
+  const n = state.ofp;
+  if(!n) return '';
+  const m = String(n.depart || '').match(/^\d{4}-(\d{2})-(\d{2})/);
+  const jour = m ? m[2]+OFP_MOIS[Number(m[1]) - 1] : '';
+  return '<span class="rev-chip ofp" title="OFP SimBrief importé">'+
+    esc('OFP '+(n.callsign || '?')+(jour ? ' · '+jour : ''))+'</span>';
+}
+
+/* meme resultat par le bouton et par le fichier : rien ne bouge si le JSON
+   n'est pas un OFP */
+function ofpAdopter(j){
+  const n = ofpNormaliser(j);
+  if(!n){ toast('JSON non reconnu : pas un OFP SimBrief'); return false; }
+  state.ofp = n;
+  ofpDirty = true;
+  save();
+  paintBadge();
+  paintFms();
+  toast('OFP '+(n.callsign || '')+' importé');
+  return true;
+}
+
+/* fichier .json passe par Charger le briefing (briefing.js) */
+function ofpDepuisTexte(txt){
+  let j;
+  try{ j = JSON.parse(txt); }
+  catch(e){ toast('JSON illisible : rien chargé'); return false; }
+  return ofpAdopter(j);
+}
+
+function ofpUrl(id){
+  return OFP_URL+'?'+(/^\d+$/.test(id) ? 'userid=' : 'username=')+encodeURIComponent(id)+
+    '&json=v2&client='+OFP_CLIENT;
+}
+
+let ofpEnCours = false;
+async function ofpImporter(){
+  if(ofpEnCours) return;
+  let id = null;
+  try{ id = await store.get(PILOT_KEY); }catch(e){}
+  if(!id){
+    const r = window.prompt('Pilot ID ou alias SimBrief', String(state.values.pilotid || '').trim());
+    if(r === null || !r.trim()) return;
+    id = r.trim();
+    try{ await store.set(PILOT_KEY, id); }catch(e){}
+  }
+  ofpEnCours = true;
+  el.btnOfp.disabled = true;
+  try{
+    let r;
+    try{ r = await fetch(ofpUrl(id), { headers:{ 'Accept':'application/json' }, cache:'no-store' }); }
+    catch(e){ toast('Appel bloqué par le navigateur : charger le fichier JSON'); return; }
+    if(r.status === 400){
+      /* pilote inconnu : l'identifiant est oublie, il sera redemande au prochain clic */
+      try{ await store.remove(PILOT_KEY); }catch(e){}
+      toast('SimBrief a refusé : vérifier le Pilot ID');
+      return;
+    }
+    if(!r.ok){ toast('SimBrief indisponible (HTTP '+r.status+')'); return; }
+    let j;
+    try{ j = await r.json(); }
+    catch(e){ toast('Réponse SimBrief illisible : rien chargé'); return; }
+    ofpAdopter(j);
+  }finally{
+    ofpEnCours = false;
+    el.btnOfp.disabled = false;
+  }
+}
+
+/* l'OFP pour un onglet : ses lignes, ou la raison de n'en montrer aucune */
+function ofpPourOnglet(onglet, s){
+  const n = state.ofp;
+  if(!n) return null;
+  const t = ofpTable(n.type);
+  if(!t) return { horsGabarit:n.type || 'inconnu' };
+  if(t !== onglet) return { autre:t, callsign:n.callsign, type:n.type };
+  return ofpLignes(n, { values:state.values, sheet: s ? s.rows : null });
+}
+
+/* sous la liste : origine de l'OFP, notes de la table, export */
+function ofpPiedHtml(o){
+  const n = state.ofp;
+  const g = ofpDate(n.genere);
+  const tete = 'OFP '+(n.callsign || '')+' '+(n.orig || '')+'-'+(n.dest || '')+
+    (g ? ', généré le '+g.replace(' à ', ' ')+' UTC' : '')+
+    (n.airac ? ', AIRAC '+n.airac : '')+(n.units ? ', '+n.units : '');
+  return '<div class="md fms-note"><p>'+esc(tete)+'</p>'+
+    (o.notes.length ? '<ul>'+o.notes.map(t=> '<li>'+esc(t.replace(/`/g, ''))+'</li>').join('')+'</ul>' : '')+
+    '</div>'+
+    '<div class="ofp-export">'+
+    '<button type="button" class="btn" data-ofp="copier">Copier la section SAISIE FMS</button>'+
+    '<button type="button" class="btn" data-ofp="dl">Télécharger la section .md</button></div>';
+}
+
+async function ofpCopier(txt){
+  try{
+    await navigator.clipboard.writeText(txt);
+    toast('Section SAISIE FMS copiée');
+    return;
+  }catch(e){}
+  const ta = document.createElement('textarea');
+  ta.value = txt;
+  ta.setAttribute('readonly', '');
+  ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  let ok = false;
+  try{ ok = document.execCommand('copy'); }catch(e){}
+  ta.remove();
+  toast(ok ? 'Section SAISIE FMS copiée' : 'Copie refusée par le navigateur : utiliser Télécharger');
+}
+
+function ofpTelecharger(txt, nom){
+  const url = URL.createObjectURL(new Blob([txt], { type:'text/markdown;charset=utf-8' }));
+  const a = document.createElement('a');
+  a.href = url; a.download = nom;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=> URL.revokeObjectURL(url), 1000);
+  toast(nom+' téléchargé');
+}
+
+/* la section exportee reprend les lignes « feuille » de la feuille chargee */
+function ofpExportTexte(){
+  const n = state.ofp;
+  if(!n) return null;
+  const s = saisieFms(state.sheet, ofpTable(n.type) === 'A388' ? FMS_SECTION : FA_SECTION);
+  return ofpSection(n, { values:state.values, sheet: s ? s.rows : null });
+}
+
+function ofpExportClic(e){
+  const b = e.target && e.target.closest ? e.target.closest('[data-ofp]') : null;
+  if(!b) return;
+  const txt = ofpExportTexte();
+  if(!txt) return;
+  if(b.getAttribute('data-ofp') === 'copier') ofpCopier(txt);
+  else ofpTelecharger(txt, ofpNomFichier(state.ofp));
+}
+
+if(typeof document !== 'undefined' && typeof el !== 'undefined' && el.btnOfp){
+  el.btnOfp.addEventListener('click', ofpImporter);
+  el.fmsVol.addEventListener('click', ofpExportClic);
+  el.fmsAirbusVol.addEventListener('click', ofpExportClic);
+}
