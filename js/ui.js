@@ -64,6 +64,7 @@ el.btnReset.addEventListener('click', ()=>{
   refreshValues();
   save();
   window.scrollTo({top:0, behavior:'smooth'});
+  diagAction('nouveau vol');
   toast('Valeurs du vol effacées');
 });
 

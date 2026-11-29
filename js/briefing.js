@@ -183,8 +183,14 @@ async function readFile(f){
   try{
     const txt = await f.text();
     /* OFP SimBrief en JSON (ofp.js) : ni applyDoc, ni parseur, ni badge REV */
-    if(/\.json$/i.test(f.name) || txt.trim().charAt(0) === '{') return ofpDepuisTexte(txt);
-    announceDoc(applyDoc(txt));
+    if(/\.json$/i.test(f.name) || txt.trim().charAt(0) === '{'){
+      diagAction('charger OFP fichier '+f.name);                 /* diagnostic.js */
+      return ofpDepuisTexte(txt);
+    }
+    const r = applyDoc(txt);
+    diagAction('charger '+(r.gabarit ? 'gabarit' : r.dossier ? 'dossier' : 'feuille')+' '+f.name);
+    if(!r.gabarit && !r.dossier) diagFeuilleHeure = new Date().toISOString().slice(11, 16)+' UTC';
+    announceDoc(r);
     return true;
   }catch(e){
     toast('Lecture du fichier impossible'); return false;

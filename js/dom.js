@@ -39,6 +39,7 @@ const el = {
   btnAlertes:  document.getElementById('btnAlertes'),
   alertesSheet:document.getElementById('alertesSheet'),
   alertesBody: document.getElementById('alertesBody'),
+  diagZone:    document.getElementById('diagZone'),   /* repli du presse-papiers (diagnostic.js) */
   btnLoad:  document.getElementById('btnLoad'),
   btnOfp:   document.getElementById('btnOfp'),   /* Importer l'OFP (ofp.js) */
   ofpBilan: document.getElementById('ofpBilan'), /* bilan du remplissage de Valeurs du vol */

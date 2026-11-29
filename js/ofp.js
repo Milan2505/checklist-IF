@@ -648,6 +648,7 @@ function ofpAdopter(j){
   if(!n){ toast('JSON non reconnu : pas un OFP SimBrief'); return false; }
   state.ofp = n;
   ofpDirty = true;
+  diagOfpHeure = new Date().toISOString().slice(11, 16)+' UTC';     /* diagnostic.js */
   /* le Pilot ID ne vit que le temps du remplissage : state.ofp ne le garde pas */
   const d = ofpDerive(n);
   const id = ofpTxt(j.params && j.params.user_id) || ofpTxt(j.fetch && j.fetch.userid);
@@ -740,6 +741,7 @@ function ofpClicComparaison(e){
   const r = ofpReprendre(ofpEtat(), vals, b.getAttribute('data-cle'));
   ofpAppliquer(r, r.changes);
   save();
+  diagAction('reprendre la valeur OFP de '+b.getAttribute('data-cle'));
 }
 function ofpClicAligner(e){
   const b = e.target && e.target.closest ? e.target.closest('[data-ofp-aligner]') : null;
@@ -748,6 +750,7 @@ function ofpClicAligner(e){
   const r = ofpAligner(ofpEtat(), vals, ofpCles());
   ofpAppliquer(r, r.changes);
   save();
+  diagAction('aligner sur l\'OFP ('+r.changes.length+' case'+(r.changes.length > 1 ? 's' : '')+')');
   toast(r.changes.length+' valeur'+(r.changes.length > 1 ? 's' : '')+' REV alignée'+(r.changes.length > 1 ? 's' : '')+' sur l\'OFP');
 }
 
@@ -785,18 +788,24 @@ async function ofpImporter(){
   el.btnOfp.disabled = el.btnOfpReste.disabled = true;
   try{
     let r;
+    diagPilote = id;
     try{ r = await fetch(ofpUrl(id), { headers:{ 'Accept':'application/json' }, cache:'no-store' }); }
-    catch(e){ toast('Appel bloqué par le navigateur : charger le fichier JSON'); return; }
+    catch(e){
+      diagAction('importer OFP '+id+' (appel bloqué)');
+      toast('Appel bloqué par le navigateur : charger le fichier JSON'); return;
+    }
     if(r.status === 400){
       /* pilote inconnu : l'identifiant est oublie, il sera redemande au prochain clic */
+      diagAction('importer OFP '+id+' (400)');
       try{ await store.remove(PILOT_KEY); }catch(e){}
       toast('SimBrief a refusé : vérifier le Pilot ID');
       return;
     }
-    if(!r.ok){ toast('SimBrief indisponible (HTTP '+r.status+')'); return; }
-    let j;
-    try{ j = await r.json(); }
-    catch(e){ toast('Réponse SimBrief illisible : rien chargé'); return; }
+    if(!r.ok){ diagAction('importer OFP '+id+' ('+r.status+')'); toast('SimBrief indisponible (HTTP '+r.status+')'); return; }
+    let j, t = '';
+    try{ t = await r.text(); j = JSON.parse(t); }
+    catch(e){ diagAction('importer OFP '+id+' ('+r.status+', illisible)'); toast('Réponse SimBrief illisible : rien chargé'); return; }
+    diagAction('importer OFP '+id+' ('+r.status+', '+Math.round(t.length / 1024)+' ko)');
     ofpAdopter(j);
   }finally{
     ofpEnCours = false;

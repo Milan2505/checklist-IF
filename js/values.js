@@ -51,6 +51,7 @@ function buildValues(){
       d.classList.remove('ofp');           /* modifiee a la main : plus une valeur OFP */
       delete state.ofpVals[k];
       inp.removeAttribute('title');
+      diagAction('modifier '+k);           /* journal du diagnostic : la cle, jamais la valeur */
       refreshValues();
       save();
     });
