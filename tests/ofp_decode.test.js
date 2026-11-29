@@ -97,7 +97,12 @@ const ctxVide = { values:{}, sheet:null };
 
 const DOSSIER = path.join(RACINE, 'exemples_simbrief');
 const fichiers = fs.existsSync(DOSSIER) ? fs.readdirSync(DOSSIER).filter(f=> /\.json$/i.test(f)).sort() : [];
-ok(fichiers.length > 0, 'aucun fichier .json dans exemples_simbrief/');
+/* exemples_simbrief/ est hors git (Pilot ID, noms) : sur GitHub, les
+   controles sur les vols sont sautes, et la sortie le dit. En local, les
+   deux fixtures sont exigees. */
+const SANS_FIXTURES = fichiers.length === 0;
+if(SANS_FIXTURES)
+  console.log('· exemples_simbrief/ sans fichier .json (fixtures hors git) : contrôles sur les vols DLH860 et N388SB SAUTÉS');
 const parIndicatif = {};
 
 fichiers.forEach(f=>{
@@ -139,7 +144,7 @@ function verifier(nom, L, attendus){
 }
 
 const dlh = parIndicatif.DLH860;
-ok(!!dlh, 'fixture DLH860 absente');
+ok(SANS_FIXTURES || !!dlh, 'fixture DLH860 absente');
 if(dlh){
   console.log('· DLH860 EDDM-LFMN, A20N : valeurs du LIDO');
   verifier('DLH860', dlh.L, {
@@ -178,7 +183,7 @@ if(dlh){
 }
 
 const n388 = parIndicatif.N388SB;
-ok(!!n388, 'fixture N388SB absente');
+ok(SANS_FIXTURES || !!n388, 'fixture N388SB absente');
 if(n388){
   console.log('· N388SB LFPG-DXXX, A388 : valeurs du LIDO');
   verifier('N388SB', n388.L, {
@@ -256,7 +261,7 @@ if(dlh){
 ------------------------------------------------------------ */
 const bac = { console:console };
 vm.createContext(bac);
-vm.runInContext(lire('js/fms.js'), bac);
+vm.runInContext(lire('js/data/fms_types.js')+'\n;\n'+lire('js/fms.js'), bac);
 Object.keys(parIndicatif).forEach(k=>{
   const { n, L } = parIndicatif[k];
   const txt = OFP.ofpSection(n, ctxVide);
@@ -330,37 +335,90 @@ Object.keys(ATTENDU_V).forEach(k=>{
   });
 });
 
-/* regles de remplissage, sur DLH860 */
-if(parIndicatif.DLH860){
-  console.log('· règles de remplissage (DLH860)');
-  const v = valeursDe('DLH860');
+/* ------------------------------------------------------------
+   7 · REMPLISSAGE EN DEUX TEMPS : REV PUIS OFP
+   Valeurs OFP ecrites ici, sans fixture : ces controles tournent aussi
+   sur GitHub, ou exemples_simbrief/ est absent.
+------------------------------------------------------------ */
+console.log('· remplissage en deux temps (REV puis OFP)');
+{
+  const v = { type:'A20N', pax:'166', zfw:'61657', immat:'N251SB', degag:'LFML', v1:'162', fl:'350', bloc:'82881' };
   const avant = {
-    values:{ zfw:'60000', pax:'150', portedep:'B12', degag:'LFKJ', selcal:'ABCD', v1:'150', immat:'OLD1' },
-    auto:{ pax:1, portedep:1 },                 /* pax et porte : reprises de la feuille */
-    ofpVals:{ v1:1, selcal:1 }                  /* v1 et selcal : import OFP precedent */
+    values:{ zfw:'60000', immat:'OLD1',                        /* saisies a la main */
+             pax:'150', degag:'LFML', type:'A20N', portedep:'B12',  /* feuille REV */
+             v1:'150', selcal:'ABCD' },                        /* OFP precedent */
+    auto:{ pax:1, degag:1, type:1, portedep:1 },
+    ofpVals:{ v1:1, selcal:1 }
   };
   const r = OFP.ofpFusionValeurs(avant, v, CLES);
-  egal(r.values.zfw, '60000', 'saisie manuelle conservée (zfw)');
-  egal(r.values.degag, 'LFKJ', 'saisie manuelle conservée (dégagement)');
-  egal(r.values.immat, 'OLD1', 'saisie manuelle conservée (inscription)');
-  ok(!r.ofpVals.zfw && !r.ofpVals.degag, 'saisie manuelle conservée : pas de badge OFP');
-  egal(r.values.pax, '166', 'reprise de la feuille remplacée par l\'OFP');
-  ok(!r.auto.pax && r.ofpVals.pax === 1, 'reprise de la feuille : devient OFP');
+  egal(r.values.pax, '150', 'case REV conservée, même si l\'OFP diffère');
+  ok(r.auto.pax === 1 && !r.ofpVals.pax, 'case REV conservée : reste une reprise de la feuille, sans badge OFP');
+  egal(r.values.zfw, '60000', 'saisie manuelle conservée');
+  egal(r.values.fl, '350', 'case vide remplie par l\'OFP');
+  ok(r.ofpVals.fl === 1, 'case vide remplie : badge OFP (marque 1)');
+  egal(r.values.bloc, '82881', 'case vide remplie (bloc)');
   egal(r.values.v1, '162', 'valeur d\'un OFP précédent remplacée');
   egal(r.values.selcal, undefined, 'valeur d\'un OFP précédent que cet OFP ne fournit plus : effacée');
   egal(r.values.portedep, 'B12', 'champ non fourni par SimBrief : intact');
-  ok(r.auto.portedep === 1, 'champ non fourni par SimBrief : marque de la feuille intacte');
-  egal(r.values.fl, '350', 'case vide remplie');
-  ok(r.bilan.conserves.join(' ') === 'immat zfw degag', 'bilan : conservés '+r.bilan.conserves.join(' '));
-  egal(r.bilan.remplis.length + r.bilan.conserves.length + r.bilan.nonFournis.length, CLES.length, 'bilan : chaque case comptée une fois');
-  ok(avant.values.zfw === '60000' && avant.values.pax === '150' && avant.ofpVals.selcal === 1, 'fusion sans effet sur l\'état reçu');
-  egal(OFP.ofpBilanTexte(r.bilan), 'VALEURS DU VOL : 44 champs remplis par l\'OFP, 3 conservés (saisie manuelle), 17 non fournis par SimBrief',
+  ok(avant.values.pax === '150' && avant.ofpVals.selcal === 1 && !avant.values.fl, 'fusion sans effet sur l\'état reçu');
+  egal(r.remplis.slice().sort().join(' '), 'bloc fl v1', 'cases remplies');
+
+  const cmp = OFP.ofpComparaisons(r, v);
+  egal(Object.keys(cmp).sort().join(' '), 'immat pax zfw', 'badges de comparaison : REV et saisies qui diffèrent de l\'OFP');
+  egal(cmp.pax, '166', 'badge de comparaison : valeur OFP de la case REV');
+  ok(!('degag' in cmp) && !('type' in cmp), 'pas de badge quand la REV égale l\'OFP');
+  egal(OFP.ofpAffiche('bloc', '82881'), '82 881', 'badge : « OFP 82 881 », espace des milliers sur une masse');
+  egal(OFP.ofpAffiche('eobt', '1150'), '1150', 'badge : pas d\'espace hors masse');
+
+  const b = OFP.ofpBilan(r, v, CLES);
+  egal(b.remplis.length + b.rev.length + b.manuels.length + b.nonFournis.length, CLES.length, 'bilan : chaque case comptée une fois');
+  egal(OFP.ofpBilanTexte(b), 'VALEURS DU VOL : 3 remplis par l\'OFP, 3 REV conservés dont 1 différent de l\'OFP, 2 manuels, 56 non fournis',
        'ligne de bilan');
-  const deux = OFP.ofpFusionValeurs(r, v, CLES);
-  egal(deux.bilan.remplis.length, r.bilan.remplis.length, 'second import du même OFP : mêmes cases remplies');
+  ok(/ · type A20N sur la feuille/.test(OFP.ofpBilanTexte(b, 'type A20N sur la feuille, A388 sur l\'OFP : FMS choisi sur l\'OFP')),
+     'bilan : le conflit de type s\'ajoute');
+
+  const un = OFP.ofpReprendre(r, v, 'pax');
+  ok(un.values.pax === '166' && un.ofpVals.pax === 2 && !un.auto.pax, 'clic sur le badge : la case prend la valeur OFP (marque 2)');
+  const al = OFP.ofpAligner(r, v, CLES);
+  egal(al.changes.slice().sort().join(' '), 'degag pax type', 'Tout aligner : toutes les valeurs REV fournies par l\'OFP');
+  ok(al.values.zfw === '60000' && al.values.immat === 'OLD1', 'Tout aligner : les saisies restent');
+  ok(al.values.portedep === 'B12' && al.auto.portedep === 1, 'Tout aligner : une REV que l\'OFP ne fournit pas reste');
+  const re = OFP.ofpFusionValeurs(al, Object.assign({}, v, { pax:'170' }), CLES);
+  ok(re.values.pax === '170' && re.ofpVals.pax === 2, 'nouvel import : une case alignée suit l\'OFP et garde la marque 2');
+
   egal(OFP.ofpMinutes('01:40:00'), 100, 'durée HH:MM:SS en minutes');
   egal(OFP.ofpMinutes('1200'), 20, 'durée en secondes en minutes');
   egal(OFP.ofpMach('0.78'), '.78', 'Mach 0.78');
+}
+
+/* ------------------------------------------------------------
+   8 · FMS SELON LE TYPE D'AVION (data/fms_types.js)
+------------------------------------------------------------ */
+console.log('· FMS selon le type');
+{
+  const T = require(path.join(RACINE, 'js/data/fms_types.js'));
+  egal(T.fmsFamille('A21N'), 'airbus', 'A21N : FMS Airbus');
+  egal(T.fmsFamille('A333'), 'airbus', 'A333 : FMS Airbus');
+  egal(T.fmsFamille('A35K'), 'a380', 'A35K : FMS A380 / A350');
+  egal(T.fmsFamille('A359'), 'a380', 'A359 : FMS A380 / A350');
+  egal(T.fmsFamille('a388'), 'a380', 'A388, en minuscules : FMS A380 / A350');
+  egal(T.fmsFamille('B738'), null, 'type non Airbus : non géré');
+  egal(T.fmsFamille(''), null, 'type vide : non géré');
+  egal(OFP.ofpTable('A21N'), 'A320', 'A21N : table de 39 lignes');
+  egal(OFP.ofpTable('A35K'), 'A388', 'A35K : table de 79 lignes');
+  egal(OFP.ofpTable('B738'), null, 'B738 : aucune table');
+  ok(T.fmsSectionMotif('a380').test('## SAISIE FMS A35K (§7.A)'), 'section A35K reconnue par l\'onglet A380 / A350');
+  ok(T.fmsSectionMotif('airbus').test('## SAISIE FMS A339 (§2.5)'), 'section A339 reconnue par l\'onglet FMS Airbus');
+  ok(!T.fmsSectionMotif('airbus').test('## SAISIE FMS A388 (§7.A)'), 'section A388 refusée par l\'onglet FMS Airbus');
+  const codes = T.FMS_TYPES.airbus.codes.concat(T.FMS_TYPES.a380.codes);
+  egal(new Set(codes).size, codes.length, 'un code OACI dans une seule famille');
+  if(parIndicatif.N388SB){
+    const j = JSON.parse(JSON.stringify(parIndicatif.N388SB.j));
+    j.aircraft.icaocode = j.aircraft.icao_code = 'A35K';
+    const L = OFP.ofpLignes(OFP.ofpNormaliser(j), ctxVide);
+    ok(L && L.table === 'A388' && L.rows.length === 79, 'OFP A35K (copie de N388SB) : 79 lignes');
+    egal(L && L.titre, '## SAISIE FMS A35K (§7.A)', 'OFP A35K : titre de la section exportée');
+  }
 }
 
 console.log('\n'+passes+' contrôle'+(passes > 1 ? 's' : '')+' passé'+(passes > 1 ? 's' : '')+', '+

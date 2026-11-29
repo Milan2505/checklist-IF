@@ -112,14 +112,18 @@ function fillFrom(got){
   FIELDS.forEach(([k])=>{
     const inp   = document.getElementById('f-'+k);
     const neuf  = (got && got[k] != null) ? String(got[k]) : '';
-    const saisi = (state.values[k]||'').trim() && !state.auto[k];
+    /* REV puis OFP : une case remplie par l'OFP faute de valeur REV (marque 1)
+       cede a la feuille ; une case ou le pilote a choisi l'OFP (marque 2) non */
+    const saisi = (state.values[k]||'').trim() && !state.auto[k] && state.ofpVals[k] !== 1;
     if(saisi) return;                                   /* saisie du pilote : intouchable */
 
     if(neuf){
       state.values[k] = neuf;
       state.auto[k] = 1;
+      delete state.ofpVals[k];
       if(inp){
         inp.value = neuf;
+        inp.parentElement.classList.remove('ofp');
         inp.parentElement.classList.add('auto');
         inp.parentElement.classList.remove('unresolved');
         inp.parentElement.classList.toggle('nil', estNil(neuf));

@@ -40,7 +40,7 @@ function fmsAirbusOuvert(){
    ni registre, ni FIELDS, ni bandeau. Compte attendu lu dans le §2.5
    du dossier charge (« 39 lignes »), jamais ecrit ici.
 ------------------------------------------------------------ */
-const FA_SECTION = /^## SAISIE FMS (A318|A319|A320|A321|A19N|A20N|A21N)\b/;
+const FA_SECTION = fmsSectionMotif('airbus');   /* famille A320, A330, A340 (data/fms_types.js) */
 let faSource, faDoc;
 
 function faAttendu(){
@@ -56,11 +56,12 @@ function faAttendu(){
 }
 
 /* l'OFP importe (ofp.js) s'affiche a cote, rendu commun dans fms.js */
-let faOfp;
+let faOfp, faType;
 function paintFmsAirbusVol(){
-  if(faSource === state.sheet && faDoc === state.doc && faOfp === state.ofp) return;
-  faSource = state.sheet; faDoc = state.doc; faOfp = state.ofp;
+  const ty = fmsTypeVol().type;
+  if(faSource === state.sheet && faDoc === state.doc && faOfp === state.ofp && faType === ty) return;
+  faSource = state.sheet; faDoc = state.doc; faOfp = state.ofp; faType = ty;
   const s = saisieFms(state.sheet, FA_SECTION);
-  el.fmsAirbusVol.innerHTML = fmsVolHtml(s, ofpPourOnglet('A320', s), faAttendu(), 'gabarit §2.5 du dossier',
+  el.fmsAirbusVol.innerHTML = fmsVolHtml('airbus', s, ofpPourOnglet('A320', s), faAttendu(), 'gabarit §2.5 du dossier',
                                          'Aucune valeur FMS Airbus dans la feuille chargée.');
 }

@@ -113,8 +113,19 @@ header{
    « identite » des blocs aeroport, retire des que la case est modifiee */
 .fld.ofp label::after{content:"OFP";margin-left:6px;font-size:9px;letter-spacing:.09em;color:var(--cyan);
   border:1px solid #24414e;border-radius:20px;padding:0 6px;vertical-align:1px}
-/* bilan du dernier import OFP, sous la barre de boutons */
+/* bilan de l'OFP, sous la barre de boutons, et son lien « Tout aligner » */
 .ofp-bilan{margin:-4px 0 12px;font-family:var(--mono);font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+.ofp-aligner{font:inherit;color:var(--cyan);background:none;border:0;padding:0;margin-left:4px;
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.ofp-aligner:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+/* badge de comparaison : la valeur REV ou saisie reste, l'OFP s'affiche a
+   cote ; un clic la reprend */
+.fld-cmp{align-self:flex-start;margin-top:4px;font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;
+  color:var(--cyan);background:transparent;border:1px solid #24414e;border-radius:20px;padding:1px 8px;cursor:pointer}
+.fld-cmp:hover,.fld-cmp:focus-visible{border-color:var(--cyan);outline:none}
+/* temps 2 : « Remplir le reste avec l'OFP », sous les blocs aeroport */
+.ofp-raccourci{margin:-4px 0 14px}
+.ofp-raccourci .btn{border-color:#1c4453;color:var(--cyan)}
 .hint{padding:0 12px 12px;font-size:12px;color:var(--muted)}
 /* bandeau d'anomalie du cartouche */
 .alert{border:1px solid #6a4212;background:#241605;color:#f0d0a4;border-radius:var(--r);
@@ -148,6 +159,11 @@ header{
   color:var(--amber);font-weight:600;margin:0 0 12px}
 .fms-compte{font-family:var(--mono);font-size:11px;color:var(--muted);margin:-6px 0 12px}
 .fms-ecart{color:var(--amber);margin-left:6px}
+/* FMS qui ne correspond pas au type du vol, ou type non gere */
+.fms-hors-type{margin:2px 0 12px;padding:8px 10px;border:1px solid #4a3a12;border-radius:8px;
+  background:#221a08;color:var(--amber);font-size:13px}
+/* onglet FMS du type du vol, en premier dans la barre */
+.btn.fms-type:not(.on){border-color:#1c4453;color:var(--cyan)}
 .fms-page{margin:0 0 14px}
 .fms-page-t{font-family:var(--mono);font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;
   color:var(--muted);border-bottom:1px solid var(--line);padding:0 0 4px;margin:0 0 6px}

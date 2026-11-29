@@ -14,7 +14,7 @@
      navigateur qui a déjà ouvert la page resservait son ancien js/refs.js et
      ses anciennes règles, donc l’ancienne interface, sans rien dire. Ce jeton
      se bump à chaque révision livrée. -->
-<link rel="stylesheet" href="css/style.css?v=50">
+<link rel="stylesheet" href="css/style.css?v=51">
 </head>
 <body>
 
@@ -34,8 +34,9 @@
     <!-- OFP SimBrief en JSON, un appel par clic : voir js/ofp.js -->
     <button type="button" class="btn" id="btnOfp">Importer l'OFP</button>
     <button type="button" class="btn ghost" id="btnValues" aria-expanded="false" aria-controls="valuesSheet">Valeurs du vol</button>
-    <!-- visible seulement quand Type vaut A388 : voir js/fms.js -->
-    <button type="button" class="btn ghost" id="btnFms" aria-expanded="false" aria-controls="fmsSheet" hidden>A380-800 FMS</button>
+    <!-- les deux onglets FMS : celui du type du vol passe en premier et porte
+         le type dans son libellé (js/fms.js, js/data/fms_types.js) -->
+    <button type="button" class="btn ghost" id="btnFms" aria-expanded="false" aria-controls="fmsSheet" hidden>FMS A380 / A350</button>
     <button type="button" class="btn ghost" id="btnFmsAirbus" aria-expanded="false" aria-controls="fmsAirbusSheet">FMS Airbus</button>
     <button type="button" class="btn ghost" id="btnRev" aria-expanded="false" aria-controls="revSheet">Dernière REV</button>
     <button type="button" class="btn ghost" id="btnLiens" aria-expanded="false" aria-controls="liensSheet">Liens</button>
@@ -70,6 +71,11 @@
   </div>
   <div class="port-back" id="portBack" hidden></div>
 
+  <!-- temps 2 : une feuille REV chargée, aucun OFP encore importé (js/ofp.js) -->
+  <div class="ofp-raccourci" id="ofpRaccourci" hidden>
+    <button type="button" class="btn" id="btnOfpReste">Remplir le reste avec l'OFP</button>
+  </div>
+
   <div class="alert" id="alert" role="alert" hidden></div>
 
   <section class="sheet" id="valuesSheet" hidden>
@@ -88,9 +94,9 @@
     <p class="hint">Ces valeurs sont celles à taper dans SimBrief et au FMS : elles sont lues dans la feuille de vol chargée, et une case corrigée à la main le reste pour tout le vol.</p>
   </section>
 
-  <!-- Page A380-800 en lecture : affichée telle quelle, jamais lue par le parseur. -->
+  <!-- FMS A380 / A350 : page A380-800 en lecture, affichée telle quelle, jamais lue par le parseur. -->
   <section class="sheet" id="fmsSheet" hidden>
-    <h2>A380-800 FMS</h2>
+    <h2>FMS A380 / A350</h2>
     <!-- Valeurs du vol chargé : section « ## SAISIE FMS A388 » de la feuille,
          affichée telle quelle. Jamais lue par le parseur des cartouches. -->
     <div class="fms-vol" id="fmsVol"></div>
@@ -153,30 +159,31 @@
      ouvrable directement depuis le disque (file://), où les modules
      seraient bloqués par le navigateur.
 ============================================================ -->
-<script src="js/data/fields.js?v=50"></script>
-<script src="js/data/fms_airbus.js?v=50"></script>
-<script src="js/data/ofp_map.js?v=50"></script>
-<script src="js/data/ofp_valeurs_map.js?v=50"></script>
-<script src="js/data/liens.js?v=50"></script>
-<script src="js/state.js?v=50"></script>
-<script src="js/dom.js?v=50"></script>
-<script src="js/render.js?v=50"></script>
-<script src="js/values.js?v=50"></script>
-<script src="js/ofp.js?v=50"></script>
-<script src="js/briefing.js?v=50"></script>
-<script src="js/parser/registre.js?v=50"></script>
-<script src="js/parser/labels.js?v=50"></script>
-<script src="js/parser/validate.js?v=50"></script>
-<script src="js/parser/tables.js?v=50"></script>
-<script src="js/parser/extract.js?v=50"></script>
-<script src="js/alert.js?v=50"></script>
-<script src="js/ports.js?v=50"></script>
-<script src="js/refs.js?v=50"></script>
-<script src="js/fms.js?v=50"></script>
-<script src="js/rev.js?v=50"></script>
-<script src="js/fmsairbus.js?v=50"></script>
-<script src="js/liens.js?v=50"></script>
-<script src="js/ui.js?v=50"></script>
-<script src="js/main.js?v=50"></script>
+<script src="js/data/fields.js?v=51"></script>
+<script src="js/data/fms_airbus.js?v=51"></script>
+<script src="js/data/fms_types.js?v=51"></script>
+<script src="js/data/ofp_map.js?v=51"></script>
+<script src="js/data/ofp_valeurs_map.js?v=51"></script>
+<script src="js/data/liens.js?v=51"></script>
+<script src="js/state.js?v=51"></script>
+<script src="js/dom.js?v=51"></script>
+<script src="js/render.js?v=51"></script>
+<script src="js/values.js?v=51"></script>
+<script src="js/ofp.js?v=51"></script>
+<script src="js/briefing.js?v=51"></script>
+<script src="js/parser/registre.js?v=51"></script>
+<script src="js/parser/labels.js?v=51"></script>
+<script src="js/parser/validate.js?v=51"></script>
+<script src="js/parser/tables.js?v=51"></script>
+<script src="js/parser/extract.js?v=51"></script>
+<script src="js/alert.js?v=51"></script>
+<script src="js/ports.js?v=51"></script>
+<script src="js/refs.js?v=51"></script>
+<script src="js/fms.js?v=51"></script>
+<script src="js/rev.js?v=51"></script>
+<script src="js/fmsairbus.js?v=51"></script>
+<script src="js/liens.js?v=51"></script>
+<script src="js/ui.js?v=51"></script>
+<script src="js/main.js?v=51"></script>
 </body>
 </html>

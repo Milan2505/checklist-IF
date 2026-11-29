@@ -1,0 +1,21 @@
+# Tests du dépôt : à chaque push et pull request sur main.
+# Les fixtures de exemples_simbrief/ sont hors git : les contrôles sur les
+# vols sont sautés ici, et la sortie du test le dit.
+name: Tests
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Tests du dossier tests/
+        run: for t in tests/*.test.js; do echo "== $t"; node "$t" || exit 1; done

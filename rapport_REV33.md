@@ -623,3 +623,40 @@ Inventaire des 157 fichiers suivis (92 captures comprises) : tous les scripts et
 | 2 · Import N388SB sur la page locale, après le tri | **passé** : résultats identiques au lot 1 (bilan 45 / 1 / 18, saisie manuelle conservée, champs non fournis intacts, rechargement et Nouveau vol), dossier REV 37 chargé, aucune erreur console |
 | 3 · Onglets FMS | **passé** : A380-800 FMS à 79 lignes |
 | 4 · `index.html` | inchangé par ce commit, en `?v=50` |
+
+## Remplissage en deux temps et FMS par type
+
+Consignes `consignes_claude_code_remplissage_deux_temps.md`. Ajout d'interface, sans nouvelle REV ; `briefing.md` reste en REV 37 et n'est pas modifié. Parseur, registre et `FIELDS` inchangés.
+
+### Valeurs du vol : la feuille REV d'abord, l'OFP ensuite
+
+- La règle « l'OFP remplace la valeur de la feuille » du lot précédent est abandonnée. Désormais une case vide est remplie par l'OFP (badge `OFP`), une case REV ou saisie à la main est conservée. Une case venue d'un OFP précédent suit le nouvel OFP, ou s'efface s'il ne la fournit plus.
+- Une case conservée dont l'OFP diffère porte sous elle un badge `OFP 82 881` (espace des milliers sur les masses). Un clic le reprend : la case prend la valeur de l'OFP, badge `OFP`.
+- « Tout aligner sur l'OFP », à la suite du bilan, reprend d'un coup toutes les valeurs REV que l'OFP fournit. Les saisies à la main restent. Le lien n'apparaît que si au moins une valeur REV diffère de l'OFP.
+- Bilan au format demandé, par exemple « VALEURS DU VOL : 6 remplis par l'OFP, 40 REV conservés dont 37 différents de l'OFP, 0 manuel, 18 non fournis ». Il est recalculé à chaque changement (clic sur un badge, Tout aligner, saisie) et reste affiché tant qu'un OFP est chargé, rechargement compris. Si le type de la feuille et celui de l'OFP diffèrent, il se termine par « type A320 sur la feuille, A20N sur l'OFP : FMS choisi sur l'OFP ».
+- Bouton **Remplir le reste avec l'OFP**, sous les blocs DÉPART / ARRIVÉE : visible quand une feuille REV est chargée et qu'aucun OFP n'est importé. Il lance `ofpImporter`, le même import que IMPORTER L'OFP (même Pilot ID), puis disparaît. Nouveau vol efface l'OFP : le bouton revient tant que la feuille reste chargée.
+- **Marque de l'OFP sur une case, à deux niveaux (choix de la page).** `1` : remplie faute de valeur REV ; une feuille chargée ensuite la remplace, puisque la REV prime. `2` : le pilote a choisi l'OFP (badge ou Tout aligner) ; rien ne l'écrase, ni la relecture de la feuille au démarrage, ni une autre feuille. Sans ce second niveau, la relecture automatique de la feuille au rechargement aurait annulé chaque alignement. Les marques `1` laissées par la version précédente rendent à la feuille ses valeurs à la prochaine relecture, ce qui applique la nouvelle priorité aux vols en cours.
+
+### FMS selon le type d'avion
+
+- `js/data/fms_types.js` : codes OACI par système FMS d'IF. **FMS Airbus** pour A318 à A21N et A332 à A346 (gabarit §2.5, 39 lignes) ; **FMS A380 / A350** pour A388, A359 et A35K (§15 de `page_A380-800_FMS.md`, 79 lignes). L'onglet A380-800 FMS est renommé « FMS A380 / A350 ».
+- Type du vol : celui de l'OFP s'il y en a un, sinon la case Type (feuille REV ou saisie) ; l'OFP prime s'ils diffèrent.
+- L'onglet du type passe en premier des deux onglets FMS, porte le type (« FMS Airbus · A21N », « FMS A380 / A350 · A35K ») et un contour cyan, et c'est lui que l'import remplit. L'autre affiche seulement « Ce FMS ne correspond pas au type du vol (A21N). ». Type inconnu ou non Airbus : les deux onglets comme avant, aucun mis en avant, et dans chacun « Type B738 : FMS non géré, choisis l'onglet à la main ».
+- Les sections de feuille `## SAISIE FMS <type>` sont reconnues pour tous les codes de la table, A330, A340 et A350 compris. Une section exportée pour un A350 s'intitule `## SAISIE FMS A35K (§7.A)`.
+- **Lignes « A380 uniquement » : aucune.** Les 79 lignes du §15 ont été relues : aucune n'est manifestement propre à l'A380 (pas de ligne de réservoirs, l'exemple de la consigne). La plus douteuse est JTSN GW (masse après vidange de carburant) : à vérifier à l'écran sur un A350 dans IF. Rien n'est marqué dans `OFP_MAP_A388` ; son en-tête le dit.
+- `OFP_TYPES_A320` quitte `js/data/ofp_map.js` : le choix de la table passe par `fms_types.js`.
+
+### Workflow GitHub
+
+- `.github/workflows/blank.yml` (modèle vide) remplacé par `tests.yml` : à chaque push et pull request sur `main`, `actions/checkout@v4`, `actions/setup-node@v4` en Node 20, puis `node` sur chaque `tests/*.test.js`.
+- Les fixtures de `exemples_simbrief/` sont hors git : sur GitHub, le test saute les contrôles sur les vols DLH860 et N388SB, et sa sortie l'écrit en toutes lettres (« SAUTÉS »). Les règles de remplissage et les types sont désormais testés sur des valeurs écrites dans le test, sans fixture : ils tournent aussi sur GitHub. Simulation sur un export du dépôt, donc sans fixtures : 424 contrôles passés, 0 échec, code de sortie 0.
+- Le fichier YAML n'a pas été passé dans un validateur : le téléchargement de `js-yaml` par `npx` a été refusé dans cette session. Il a été relu à la main ; le premier push dira si GitHub l'accepte.
+
+### Contrôles
+
+| Contrôle | Résultat |
+|---|---|
+| 1 · `node tests/ofp_decode.test.js` | **passé** : 1126 contrôles, 0 échec. Ajouts : REV conservée et badge de comparaison quand l'OFP diffère, pas de badge quand ils sont égaux ; case vide remplie (marque 1) ; saisie conservée ; clic sur le badge et Tout aligner (marque 2), saisies et REV non fournies épargnées ; nouvel import sur une case alignée ; bilan sur 64 cases et conflit de type ; A21N et A333 vers FMS Airbus, A35K et A359 vers FMS A380 / A350, B738 et type vide non gérés ; sections A35K et A339 reconnues ; OFP A35K (copie de N388SB au type changé) : 79 lignes, titre `## SAISIE FMS A35K (§7.A)` |
+| 2 · Page locale, feuille REV puis OFP | **passé** : feuille REV 27 chargée, bouton « Remplir le reste avec l'OFP » visible ; clic (réponse SimBrief simulée, DLH860) : aucune valeur REV écrasée, 6 cases vides remplies avec badge `OFP`, 37 badges de comparaison (la feuille est celle d'un autre vol), conflit de type A320 / A20N au bilan, bouton disparu. FMS Airbus · A20N rempli (39 lignes avec colonne OFP), FMS A380 / A350 : « Ce FMS ne correspond pas au type du vol (A20N). ». Clic sur le badge ZFW : 61657, badge `OFP`, marque 2. Tout aligner : 46 remplis, 0 REV. Rechargement : 46 badges, marque 2 conservée malgré la relecture de la feuille |
+| 3 · Ordre des onglets | **passé** : import N388SB, « FMS A380 / A350 · A388 » en premier, 79 lignes avec colonne OFP, FMS Airbus avertit ; import DLH860, « FMS Airbus · A20N » en premier. Type B738 saisi sans OFP : ordre d'origine, aucun onglet mis en avant, « Type B738 : FMS non géré, choisis l'onglet à la main » dans les deux |
+| 4 · `index.html` | `?v=51` (27 références : `js/data/fms_types.js` après `js/data/fms_airbus.js`) ; aucune erreur console sur l'ensemble des parcours |

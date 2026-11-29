@@ -3,6 +3,10 @@
    Une entree par ligne de la section SAISIE FMS, dans l'ordre du
    gabarit : OFP_MAP_A320 (39 lignes, §2.5 du dossier) et OFP_MAP_A388
    (79 lignes, §15 de page_A380-800_FMS.md).
+   Quel type prend quelle table : data/fms_types.js. OFP_MAP_A320 sert
+   aussi les A330 et A340, OFP_MAP_A388 les A350 (A359, A35K) : meme
+   systeme FMS dans IF. Aucune des 79 lignes n'est propre a l'A380 (pas
+   de ligne de reservoirs) : aucune n'est marquee « A380 uniquement ».
    Libelles de page et de champ recopies des deux gabarits, a l'octet :
    tests/ofp_decode.test.js les relit dans les fichiers et compare.
    Chargeable par Node sans DOM : aucune reference a el, state ni
@@ -27,7 +31,6 @@
    « texte fixe : »). Ou la consigne et le gabarit different, le
    gabarit gagne, comme pour les libelles.
 ------------------------------------------------------------ */
-const OFP_TYPES_A320 = ['A318','A319','A320','A321','A19N','A20N','A21N'];
 
 const OFP_NOTE = {
   /* sans fréquence ILS sur la piste prévue, l'approche reste au choix du pilote */
@@ -171,5 +174,5 @@ const OFP_MAP_A388 = [
 ];
 
 if(typeof module !== 'undefined' && module.exports){
-  module.exports = { OFP_TYPES_A320, OFP_MAP_A320, OFP_MAP_A388, OFP_NOTE };
+  module.exports = { OFP_MAP_A320, OFP_MAP_A388, OFP_NOTE };
 }

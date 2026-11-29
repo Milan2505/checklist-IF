@@ -25,7 +25,8 @@ function estNil(v){ return /^nil$/i.test(String(v == null ? '' : v).trim()); }
 
 function refreshValues(){
   paintPorts();                    /* les blocs aéroport suivent les mêmes valeurs */
-  paintFms();                      /* l'onglet A380-800 suit le Type */
+  paintFms();                      /* les onglets FMS suivent le Type */
+  ofpPaintValeurs();               /* badges de comparaison OFP et bilan (ofp.js) */
 }
 
 /* Valeur resolue de `Type` au cartouche ①, normalisee : c'est la seule

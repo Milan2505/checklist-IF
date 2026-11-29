@@ -1,9 +1,10 @@
 /* ============================================================
-   ONGLET A380-800 FMS · REV 33
+   ONGLET FMS A380 / A350 (ex A380-800 FMS) · REV 33
    En tete, les valeurs FMS de la feuille chargee ; dessous, repliee,
    page_A380-800_FMS.md en lecture. Visible quel que soit le type du vol.
-   Depend de : state.js, dom.js, render.js (esc), refs.js (md2html),
-   ofp.js (ofpPourOnglet, ofpCle, ofpPiedHtml).
+   Porte aussi le choix de l'onglet FMS selon le type (data/fms_types.js).
+   Depend de : data/fms_types.js, state.js, dom.js, render.js (esc,
+   normType), refs.js (md2html), ofp.js (ofpPourOnglet, ofpCle, ofpPiedHtml).
 ============================================================ */
 /* ------------------------------------------------------------
    REV 33 · L'ONGLET EST VISIBLE EN PERMANENCE
@@ -25,6 +26,7 @@ function paintFms(){
   const on = fmsActif();
   el.btnFms.hidden = !on;
   if(!on) fermerOnglet(el.btnFms);
+  paintFmsOnglets();
   paintFmsVol();
   paintFmsAirbusVol();               /* REV 37 : onglet FMS Airbus (fmsairbus.js) */
 }
@@ -37,7 +39,7 @@ function paintFms(){
    FIELDS, ni validation, ni bandeau. Le parseur des cartouches ignore deja
    ce tableau a trois colonnes, sans rien signaler.
 ------------------------------------------------------------ */
-const FMS_SECTION = /^## SAISIE FMS A388\b/;
+const FMS_SECTION = fmsSectionMotif('a380');   /* A388, A359, A35K (data/fms_types.js) */
 let fmsSource;                      /* feuille deja rendue : on ne relit pas a chaque frappe */
 
 function saisieFms(txt, motif){
@@ -172,27 +174,53 @@ function htmlSaisieOfp(s, att, ref, o){
     ofpPiedHtml(o);
 }
 
-/* Commun aux deux onglets : la feuille seule, la feuille et l'OFP, ou
-   l'OFP seul. Un OFP d'un type sans gabarit, ou de l'autre onglet, ne
-   change rien a l'affichage de la feuille. */
-function fmsVolHtml(s, o, att, ref, aucune){
-  const feuille = s ? htmlSaisie(s, att, ref) : '<div class="empty-state">'+aucune+'</div>';
-  if(o && o.horsGabarit)
-    return '<div class="empty-state">Type '+esc(o.horsGabarit)+' : pas de gabarit FMS pour ce type</div>'+
-      (s ? htmlSaisie(s, att, ref) : '');
-  if(o && o.autre)
-    return feuille+'<div class="fms-note">OFP '+esc(o.callsign || '')+' importé : type '+esc(o.type || '')+
-      ', affiché dans l\'onglet '+(o.autre === 'A388' ? 'A380-800 FMS' : 'FMS Airbus')+'.</div>';
-  return o ? htmlSaisie(s, att, ref, o) : feuille;
+/* ------------------------------------------------------------
+   FMS SELON LE TYPE DU VOL
+   Le type vient de l'OFP s'il y en a un, sinon de la case Type
+   (feuille REV ou saisie) ; s'ils different, l'OFP prime et le bilan
+   le dit (ofp.js). L'onglet du type passe en premier, son libelle porte
+   le type, et c'est lui que l'import remplit ; l'autre affiche un
+   avertissement et reste vide. Type inconnu ou non Airbus : les deux
+   onglets comme avant, aucun mis en avant.
+------------------------------------------------------------ */
+function fmsTypeVol(){
+  const o = state.ofp && state.ofp.type ? normType(state.ofp.type) : '';
+  const f = normType(state.values.type);
+  return { type:o || f, ofp:o, feuille:f, conflit:!!(o && f && o !== f) };
 }
 
-/* redessine quand la feuille, l'OFP ou la DA (ligne BARO) changent */
-let fmsOfp, fmsDa;
+function paintFmsOnglets(){
+  const t = fmsTypeVol(), fam = fmsFamille(t.type);
+  el.btnFms.textContent = FMS_TYPES.a380.onglet+(fam === 'a380' ? ' · '+t.type : '');
+  el.btnFmsAirbus.textContent = FMS_TYPES.airbus.onglet+(fam === 'airbus' ? ' · '+t.type : '');
+  el.btnFms.classList.toggle('fms-type', fam === 'a380');
+  el.btnFmsAirbus.classList.toggle('fms-type', fam === 'airbus');
+  const premier = fam === 'airbus' ? el.btnFmsAirbus : el.btnFms;
+  const second = premier === el.btnFms ? el.btnFmsAirbus : el.btnFms;
+  if(premier.nextElementSibling !== second) second.parentNode.insertBefore(premier, second);
+}
+
+/* Commun aux deux onglets. onglet : 'a380' ou 'airbus', la famille de
+   cet onglet. La feuille seule, la feuille et l'OFP, ou l'OFP seul. */
+function fmsVolHtml(onglet, s, o, att, ref, aucune){
+  const t = fmsTypeVol(), fam = fmsFamille(t.type);
+  if(fam && fam !== onglet)
+    return '<div class="fms-hors-type">Ce FMS ne correspond pas au type du vol ('+esc(t.type)+').</div>';
+  const ligne = t.type && !fam
+    ? '<div class="fms-hors-type">Type '+esc(t.type)+' : FMS non géré, choisis l\'onglet à la main</div>' : '';
+  const feuille = s ? htmlSaisie(s, att, ref) : '<div class="empty-state">'+aucune+'</div>';
+  if(!o || o.horsGabarit || o.autre) return ligne+feuille;
+  return ligne+htmlSaisie(s, att, ref, o);
+}
+
+/* redessine quand la feuille, l'OFP, le type ou la DA (ligne BARO) changent */
+let fmsOfp, fmsDa, fmsType;
 function paintFmsVol(){
-  if(fmsSource === state.sheet && fmsOfp === state.ofp && fmsDa === state.values.da) return;
-  fmsSource = state.sheet; fmsOfp = state.ofp; fmsDa = state.values.da;
+  const ty = fmsTypeVol().type;
+  if(fmsSource === state.sheet && fmsOfp === state.ofp && fmsDa === state.values.da && fmsType === ty) return;
+  fmsSource = state.sheet; fmsOfp = state.ofp; fmsDa = state.values.da; fmsType = ty;
   const s = saisieFms(state.sheet);
-  el.fmsVol.innerHTML = fmsVolHtml(s, ofpPourOnglet('A388', s), fmsAttendu(), 'gabarit §15',
+  el.fmsVol.innerHTML = fmsVolHtml('a380', s, ofpPourOnglet('A388', s), fmsAttendu(), 'gabarit §15',
                                    'Aucune valeur FMS dans la feuille chargée.');
 }
 
