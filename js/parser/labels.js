@@ -41,6 +41,17 @@ function regFor(raw){
     if(REG_BY_LABEL.has(m[1])) return REG_BY_LABEL.get(m[1]);
     if(REG_BY_LABEL.has(m[2])) return REG_BY_LABEL.get(m[2]);
   }
+  return regSansPonctuation(n, m);
+}
+/* Lot A · second essai, apres les trois egalites strictes : les memes trois
+   formes, comparees sans ponctuation (registreNorm, REG_BY_SANS). Toujours
+   une egalite, jamais un « contient ». */
+function regSansPonctuation(n, m){
+  const formes = m ? [n, m[1], m[2]] : [n];
+  for(const f of formes){
+    const e = REG_BY_SANS.get(registreNorm(f));
+    if(e) return e;
+  }
   return null;
 }
 /* ------------------------------------------------------------
@@ -62,6 +73,7 @@ function formeLibelle(raw){
     if(REG_BY_LABEL.has(m[1])) return 'tronquée à la parenthèse';
     if(REG_BY_LABEL.has(m[2])) return 'parenthèse seule';
   }
+  if(regSansPonctuation(n, m)) return 'sans ponctuation';
   return '—';
 }
 /* section : titre de la section qui contient la ligne, deja normalise.

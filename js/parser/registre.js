@@ -1,7 +1,11 @@
 /* ============================================================
    LECTURE · 1 · REGISTRE DES CHAMPS LISIBLES
    Definit REGISTRE, IGNORE, IGNORE_EN_SECTION, REG_BY_LABEL, REQUIRED,
-   et les deux controles de demarrage. Depend de : data/fields.js.
+   et les controles de demarrage. Depend de : data/registre_champs.js
+   (alias, registreNorm), data/fields.js.
+   Depuis le lot A (29/11/2026), les libelles lus viennent du registre
+   unique : `labels:alias('cle')`. Le genre, la longueur et les motifs de
+   validation restent ici, avec leur historique.
 ============================================================ */
 /* ------------------------------------------------------------
    1 · REGISTRE DES CHAMPS LISIBLES
@@ -26,8 +30,8 @@ const MACH = /^(?:\.\d{2}|NIL)$/;
 
 const REGISTRE = [
   /* ---- cartouche ① · identite — 3 ---- */
-  { key:'callsign', labels:['callsign','atc callsign','indicatif d\'appel atc'], kind:'code', required:true, display:'Callsign' },
-  { key:'airline',  labels:['airline','compagnie aerienne','compagnie'], kind:'code', required:true, display:'Compagnie' },
+  { key:'callsign', labels:alias('callsign'), kind:'code', required:true, display:'Callsign' },
+  { key:'airline',  labels:alias('airline'), kind:'code', required:true, display:'Compagnie' },
   /* REV 25 · `max:12` — la seule contrainte, et elle etait absente.
      'text' sans longueur laissait passer la ligne « Type » de la table
      « AU TEMPS 1 » du §A.4 : la cellule « donné par Milan, jamais déduit »
@@ -38,14 +42,14 @@ const REGISTRE = [
      'text' et non 'code' : « A330-900neo » doit passer, et un jour un type
      ecrit avec un espace. 12 caracteres suffisent a tout code de type et
      refusent toute methode en prose. */
-  { key:'type',     labels:['appareil','aircraft','type d\'aeronef','type'], kind:'text', max:12, required:true, display:'Type' },
+  { key:'type',     labels:alias('type'), kind:'text', max:12, required:true, display:'Type' },
 
   /* ---- cartouche ② · pistes, portes et degagement — 8 ---- */
-  { key:'piste',    labels:['depart rwy','depart runway','piste depart','piste dep.'], kind:'code', required:true, display:'Piste départ' },
+  { key:'piste',    labels:alias('piste'), kind:'code', required:true, display:'Piste départ' },
   /* REV 28 · 'cap' et non 'int' : un cap s'ecrit sur trois chiffres et ne
      sert a aucun calcul ici. Le passage par parseFloat mangeait le zero
      initial — « 043 » ressortait « 43 » (voir validate.js). */
-  { key:'capdep',   labels:['cap depart'], kind:'cap', required:true, display:'Cap départ' },
+  { key:'capdep',   labels:alias('capdep'), kind:'cap', required:true, display:'Cap départ' },
   /* REV 23 · les deux portes. 'code' comme les pistes : A12, 24B, T2-15 passent,
      une phrase ne passe pas. NIL est un code valide — c'est voulu : une porte non
      observee sort en NIL, valeur nue et lisible, jamais en [MANQUE] (§A.5 regle 7).
@@ -56,7 +60,7 @@ const REGISTRE = [
      borne etait le motif 'code' a douze caracteres — assez large pour laisser
      passer une bribe de methode. Aucune cle Terminal n'est creee : le terminal
      n'existe que par defaut de la porte, il vit dans la meme cellule. */
-  { key:'portedep', labels:['porte depart','departure gate','gate depart'], kind:'code', max:6, required:true, display:'Porte départ' },
+  { key:'portedep', labels:alias('portedep'), kind:'code', max:6, required:true, display:'Porte départ' },
   /* REV 26 · les deux crans d'autobrake, sortis des « repères non lus ».
      'text' et non 'int' : les valeurs attendues sont MAX, MED, LOW autant que
      1, 2, 3 — un type numerique refuserait les trois premieres. max:4 refuse
@@ -64,53 +68,53 @@ const REGISTRE = [
      Ils ont quitte IGNORE dans le meme mouvement : un libelle ignore l'emporte
      sur toute resolution, les declarer ici sans les en sortir n'aurait rien
      change et rien signale. */
-  { key:'autobrkdep',labels:['autobrake depart'], kind:'text', max:4, required:true, display:'Autobrake départ' },
-  { key:'arrpiste', labels:['arrival rwy','arrivee runway','piste arrivee','piste arr.'], kind:'code', required:true, display:'Piste arrivée' },
-  { key:'portearr', labels:['porte arrivee','arrival gate','gate arrivee'], kind:'code', max:6, required:true, display:'Porte arrivée' },
-  { key:'autobrkarr',labels:['autobrake arrivee'], kind:'text', max:4, required:true, display:'Autobrake arrivée' },
-  { key:'degag',    labels:['alternate','alterner','degagement','airport','aeroport'], kind:'code', required:true, display:'Dégagement' },
-  { key:'degcap',   labels:['cap degagement'], kind:'cap', required:true, display:'Cap dégagement' },
-  { key:'degdist',  labels:['distance degagement'], kind:'int', required:true, display:'Distance dégagement' },
+  { key:'autobrkdep',labels:alias('autobrkdep'), kind:'text', max:4, required:true, display:'Autobrake départ' },
+  { key:'arrpiste', labels:alias('arrpiste'), kind:'code', required:true, display:'Piste arrivée' },
+  { key:'portearr', labels:alias('portearr'), kind:'code', max:6, required:true, display:'Porte arrivée' },
+  { key:'autobrkarr',labels:alias('autobrkarr'), kind:'text', max:4, required:true, display:'Autobrake arrivée' },
+  { key:'degag',    labels:alias('degag'), kind:'code', required:true, display:'Dégagement' },
+  { key:'degcap',   labels:alias('degcap'), kind:'cap', required:true, display:'Cap dégagement' },
+  { key:'degdist',  labels:alias('degdist'), kind:'int', required:true, display:'Distance dégagement' },
 
   /* ---- cartouche ③ · vitesses et trajectoire — 14 ---- */
-  { key:'v1',       labels:['v1'], kind:'int', required:true, display:'V1' },
-  { key:'vr',       labels:['vr'], kind:'int', required:true, display:'VR' },
-  { key:'v2',       labels:['v2'], kind:'int', required:true, display:'V2' },
-  { key:'flex',     labels:['flex','flex temp'], kind:'code', required:true, display:'Flex' },
-  { key:'volets',   labels:['volets','volets depart','flaps'], kind:'code', required:true, display:'Volets' },
+  { key:'v1',       labels:alias('v1'), kind:'int', required:true, display:'V1' },
+  { key:'vr',       labels:alias('vr'), kind:'int', required:true, display:'VR' },
+  { key:'v2',       labels:alias('v2'), kind:'int', required:true, display:'V2' },
+  { key:'flex',     labels:alias('flex'), kind:'code', required:true, display:'Flex' },
+  { key:'volets',   labels:alias('volets'), kind:'code', required:true, display:'Volets' },
   /* REV 26 · premiere altitude apres decollage. AUCUNE PARENTE avec `fl` :
      'Altitude (Pieds)' du §0.5 porte le FL de croisiere, ce libelle-ci porte
      l'altitude initiale de la SID. Deux cles distinctes, deux libelles sans
      recouvrement — regFor() compare par egalite stricte, « altitude initiale »
      n'atteint jamais l'entree « altitude ». max:5 : une altitude nue tient en
      cinq caracteres, l'espace de milliers est deja interdit (§A.5 regle 1). */
-  { key:'altinit',  labels:['altitude initiale'], kind:'int', max:5, required:true, display:'Altitude initiale' },
-  { key:'thrred',   labels:['reduction','thrust reduction'], kind:'int', required:true, display:'Réduction' },
-  { key:'accel',    labels:['acceleration'], kind:'int', required:true, display:'Accélération' },
-  { key:'trans',    labels:['transition','altitude de transition'], kind:'int', required:true, display:'Transition' },
-  { key:'ils',      labels:['ils'], kind:'code', required:true, display:'ILS' },
-  { key:'da',       labels:['da','decision altitude'], kind:'int', required:true, display:'DA' },
-  { key:'vref',     labels:['vref'], kind:'int', required:true, display:'Vref' },
-  { key:'vapp',     labels:['vapp'], kind:'int', required:true, display:'Vapp' },
-  { key:'inbound',  labels:['inbound','distance inbound'], kind:'int', required:true, display:'Inbound' },
+  { key:'altinit',  labels:alias('altinit'), kind:'int', max:5, required:true, display:'Altitude initiale' },
+  { key:'thrred',   labels:alias('thrred'), kind:'int', required:true, display:'Réduction' },
+  { key:'accel',    labels:alias('accel'), kind:'int', required:true, display:'Accélération' },
+  { key:'trans',    labels:alias('trans'), kind:'int', required:true, display:'Transition' },
+  { key:'ils',      labels:alias('ils'), kind:'code', required:true, display:'ILS' },
+  { key:'da',       labels:alias('da'), kind:'int', required:true, display:'DA' },
+  { key:'vref',     labels:alias('vref'), kind:'int', required:true, display:'Vref' },
+  { key:'vapp',     labels:alias('vapp'), kind:'int', required:true, display:'Vapp' },
+  { key:'inbound',  labels:alias('inbound'), kind:'int', required:true, display:'Inbound' },
   /* "FAF 25R", "IAF STAR 26L" : un nom de point porte des espaces, donc 'text'
      et non 'code' — sinon les deux feuilles reelles seraient rejetees. */
-  { key:'inbwpt',   labels:['point inbound','announce inbound'], kind:'text', max:24, required:true, display:'Point inbound' },
+  { key:'inbwpt',   labels:alias('inbwpt'), kind:'text', max:24, required:true, display:'Point inbound' },
 
   /* ---- cartouche ④ · carburant — 5 ---- */
-  { key:'bloc',     labels:['bloc'], kind:'int', required:true, display:'BLOC' },
-  { key:'bingo',    labels:['bingo'], kind:'int', required:true, display:'BINGO' },
-  { key:'mindiv',   labels:['min div'], kind:'int', required:true, display:'MIN DIV' },
-  { key:'extra',    labels:['extra'], kind:'int', required:true, display:'EXTRA' },
-  { key:'fuelfactor',labels:['fuel factor','facteur carburant'], kind:'code', required:true, display:'FUEL FACTOR' },
+  { key:'bloc',     labels:alias('bloc'), kind:'int', required:true, display:'BLOC' },
+  { key:'bingo',    labels:alias('bingo'), kind:'int', required:true, display:'BINGO' },
+  { key:'mindiv',   labels:alias('mindiv'), kind:'int', required:true, display:'MIN DIV' },
+  { key:'extra',    labels:alias('extra'), kind:'int', required:true, display:'EXTRA' },
+  { key:'fuelfactor',labels:alias('fuelfactor'), kind:'code', required:true, display:'FUEL FACTOR' },
 
   /* ---- cartouche ⑤ · masses — 6 ---- */
-  { key:'oew',      labels:['masse a vide if'], kind:'int', required:true, display:'Masse à vide IF' },
-  { key:'payload',  labels:['payload','charge utile'], kind:'int', required:true, display:'Charge utile' },
+  { key:'oew',      labels:alias('oew'), kind:'int', required:true, display:'Masse à vide IF' },
+  { key:'payload',  labels:alias('payload'), kind:'int', required:true, display:'Charge utile' },
   /* REV 19 a renomme ZFW en « Poids zéro carburant » : les deux formes restent
      acceptees, le §0.5 ecrit encore « Poids zéro carburant (ZFW, KG) ». */
-  { key:'zfw',      labels:['zfw','poids zero carburant'], kind:'int', required:true, display:'Poids zéro carburant' },
-  { key:'trip',     labels:['trip'], kind:'int', required:true, display:'Trip' },
+  { key:'zfw',      labels:alias('zfw'), kind:'int', required:true, display:'Poids zéro carburant' },
+  { key:'trip',     labels:alias('trip'), kind:'int', required:true, display:'Trip' },
   /* REV 28 · 'int' et non 'dec' : 'dec' convertissait les kilos en tonnes
      au-dessus de 1000 — une feuille portant « 62260 » faisait afficher
      « 62.3 ». C'etaient les deux SEULES cellules de cartouche dont le
@@ -120,8 +124,8 @@ const REGISTRE = [
      sortent donc en kilos, comme la feuille les porte. La table Vref du
      §6.2 reste en tonnes — c'est une lecture humaine, pas une conversion
      que la page doit faire a la place du pilote. */
-  { key:'tow',      labels:['tow'], kind:'int', required:true, display:'TOW' },
-  { key:'lw',       labels:['lw','landing weight'], kind:'int', required:true, display:'LW' },
+  { key:'tow',      labels:alias('tow'), kind:'int', required:true, display:'TOW' },
+  { key:'lw',       labels:alias('lw'), kind:'int', required:true, display:'LW' },
 
   /* ---- cartouche ⑥ · vitesses en vol — 10 (REV 32) ----
      Declarees ICI et dans FIELDS dans le meme commit : une cle inscrite a un
@@ -141,37 +145,37 @@ const REGISTRE = [
      s'applique qu'aux entrees qui le portent et ne change rien aux onze
      autres cles 'code'. NIL figure dans le motif pour ne RIEN retirer : une
      cle 'code' accepte NIL aujourd'hui, elle doit continuer. */
-  { key:'clbinit',  labels:['montee initiale'], kind:'int', max:3, required:true, display:'Montée initiale' },
-  { key:'clbbas',   labels:['montee basse'], kind:'int', max:3, required:true, display:'Montée basse' },
-  { key:'clbias',   labels:['montee ias'], kind:'int', max:3, required:true, display:'Montée IAS' },
-  { key:'clbmach',  labels:['montee mach'], kind:'code', required:true, display:'Montée Mach',
+  { key:'clbinit',  labels:alias('clbinit'), kind:'int', max:3, required:true, display:'Montée initiale' },
+  { key:'clbbas',   labels:alias('clbbas'), kind:'int', max:3, required:true, display:'Montée basse' },
+  { key:'clbias',   labels:alias('clbias'), kind:'int', max:3, required:true, display:'Montée IAS' },
+  { key:'clbmach',  labels:alias('clbmach'), kind:'code', required:true, display:'Montée Mach',
     motif:MACH, motifDit:'un Mach sur deux décimales, point en tête — « .78 »' },
-  { key:'crzmach',  labels:['croisiere mach'], kind:'code', required:true, display:'Croisière Mach',
+  { key:'crzmach',  labels:alias('crzmach'), kind:'code', required:true, display:'Croisière Mach',
     motif:MACH, motifDit:'un Mach sur deux décimales, point en tête — « .78 »' },
-  { key:'desmach',  labels:['descente mach'], kind:'code', required:true, display:'Descente Mach',
+  { key:'desmach',  labels:alias('desmach'), kind:'code', required:true, display:'Descente Mach',
     motif:MACH, motifDit:'un Mach sur deux décimales, point en tête — « .78 »' },
-  { key:'desias',   labels:['descente ias'], kind:'int', max:3, required:true, display:'Descente IAS' },
-  { key:'applisse', labels:['approche lisse'], kind:'int', max:3, required:true, display:'Approche lisse' },
-  { key:'vfaf',     labels:['vitesse faf'], kind:'int', max:3, required:true, display:'Vitesse FAF' },
-  { key:'vplancher',labels:['plancher finale'], kind:'int', max:3, required:true, display:'Plancher finale' },
+  { key:'desias',   labels:alias('desias'), kind:'int', max:3, required:true, display:'Descente IAS' },
+  { key:'applisse', labels:alias('applisse'), kind:'int', max:3, required:true, display:'Approche lisse' },
+  { key:'vfaf',     labels:alias('vfaf'), kind:'int', max:3, required:true, display:'Vitesse FAF' },
+  { key:'vplancher',labels:alias('vplancher'), kind:'int', max:3, required:true, display:'Plancher finale' },
 
   /* ---- hors cartouche : formulaire, colonne « à taper » (§A.5) ---- */
-  { key:'fltnum',   labels:['flight number','numero du vol'], kind:'int',  display:'N° de vol' },
+  { key:'fltnum',   labels:alias('fltnum'), kind:'int',  display:'N° de vol' },
   /* 'route' n'est PAS un libelle lisible : le mot designe deux choses dans les
      fichiers (le trajet, et l'itineraire du degagement). Partir → Arriver se
      reconstruit systematiquement depuis _dep + _arr, qui sont sans ambiguite. */
-  { key:'_dep',     labels:['partir','depart'], kind:'text', max:40, display:'Départ' },
-  { key:'_arr',     labels:['arriver','arrive'], kind:'text', max:40, display:'Arrivée' },
-  { key:'eobt',     labels:['departure time','eobt','heure de depart'], kind:'text', display:'EOBT UTC' },
-  { key:'pilotid',  labels:['pilot id','identifiant du pilote'], kind:'int', display:'Pilot ID' },
-  { key:'airac',    labels:['airac cycle','cycle airac'], kind:'int', display:'Cycle AIRAC' },
-  { key:'pax',      labels:['passengers','passagers'], kind:'int', display:'Passagers' },
-  { key:'fret',     labels:['freight','fret'], kind:'int', display:'Fret' },
-  { key:'blocktime',labels:['sched block time','bloc horaire prevu'], kind:'text', max:20, display:'Bloc prévu' },
-  { key:'taxitime', labels:['taxi time','taxi time (min)','taxi sortie / entree'], kind:'text', max:20, display:'Taxi' },
-  { key:'fl',       labels:['altitude','altitude (feet)','altitude (pieds)'], kind:'int', display:'Croisière FL',
+  { key:'_dep',     labels:alias('_dep'), kind:'text', max:40, display:'Départ' },
+  { key:'_arr',     labels:alias('_arr'), kind:'text', max:40, display:'Arrivée' },
+  { key:'eobt',     labels:alias('eobt'), kind:'text', display:'EOBT UTC' },
+  { key:'pilotid',  labels:alias('pilotid'), kind:'int', display:'Pilot ID' },
+  { key:'airac',    labels:alias('airac'), kind:'int', display:'Cycle AIRAC' },
+  { key:'pax',      labels:alias('pax'), kind:'int', display:'Passagers' },
+  { key:'fret',     labels:alias('fret'), kind:'int', display:'Fret' },
+  { key:'blocktime',labels:alias('blocktime'), kind:'text', max:20, display:'Bloc prévu' },
+  { key:'taxitime', labels:alias('taxitime'), kind:'text', max:20, display:'Taxi' },
+  { key:'fl',       labels:alias('fl'), kind:'int', display:'Croisière FL',
     xf:n => n > 1000 ? Math.round(n/100) : n },                    /* 35000 ft -> FL350 */
-  { key:'rte',      labels:['selected route'], kind:'text', max:400, display:'Selected Route' },
+  { key:'rte',      labels:alias('rte'), kind:'text', max:400, display:'Selected Route' },
 
   /* ---- §0.1 · identification et equipement ----
      Le §A.5 ne declare toujours pas ces quatre libelles a la REV 20, et c'est
@@ -185,10 +189,10 @@ const REGISTRE = [
      mot-la vit dans les « Repères non lus », et la regle 11 interdit qu'un
      libelle declare figure dans un bloc annonce comme non lu. Seuls les
      libelles du formulaire — Inscription / Registration — sont lus. */
-  { key:'immat',    labels:['inscription','registration'], kind:'code', display:'Inscription' },
-  { key:'finnum',   labels:['numero fin','fin number'], kind:'code', display:'Numéro Fin' },
-  { key:'selcal',   labels:['selcal'], kind:'code', display:'SELCAL' },
-  { key:'modes',    labels:['code mode-s','mode-s code','mode-s'], kind:'code', display:'Code Mode-S' }
+  { key:'immat',    labels:alias('immat'), kind:'code', display:'Inscription' },
+  { key:'finnum',   labels:alias('finnum'), kind:'code', display:'Numéro Fin' },
+  { key:'selcal',   labels:alias('selcal'), kind:'code', display:'SELCAL' },
+  { key:'modes',    labels:alias('modes'), kind:'code', display:'Code Mode-S' }
 ];
 
 /* Libelles vus mais volontairement ignores : ils ne remontent ni en valeur,
@@ -240,6 +244,40 @@ REGISTRE.forEach(e=>{
   });
 });
 const REQUIRED = REGISTRE.filter(e=>e.required);
+
+/* Second essai de lecture, sans ponctuation (registreNorm) : « Piste dep »
+   sans point, « Indicatif d appel ATC » sans apostrophe. N'intervient que si
+   l'egalite stricte a echoue (labels.js) : rien de ce qui se lisait ne
+   change. Une collision est refusee, comme ci-dessus, mais sans bloquer la
+   page : la forme ambigue n'est simplement pas toleree. */
+const REG_BY_SANS = new Map();
+(function(){
+  const vues = new Map();
+  REGISTRE.forEach(e=> e.labels.forEach(l=>{
+    const k = registreNorm(l);
+    if(vues.has(k) && vues.get(k) !== e){
+      console.error('REGISTRE : « '+k+' » sans ponctuation désigne '+vues.get(k).key+' et '+e.key+' : forme non tolérée.');
+      REG_BY_SANS.set(k, null);
+      return;
+    }
+    vues.set(k, e);
+    if(!REG_BY_SANS.has(k)) REG_BY_SANS.set(k, e);
+  }));
+})();
+
+/* controle de demarrage : registre unique et registre du parseur se
+   repondent. Une case qui porte des alias sans entree de lecture, ou une
+   entree de lecture sans alias, ne lirait jamais rien, en silence. */
+(function(){
+  REGISTRE_CHAMPS.forEach(c=>{
+    if(c.alias.length && !REGISTRE.some(e=> e.key === c.id))
+      console.error('REGISTRE : la case « '+c.id+' » a des alias mais aucune règle de lecture : elle ne sera jamais lue.');
+  });
+  REGISTRE.forEach(e=>{
+    if(!e.labels.length)
+      console.error('REGISTRE : « '+e.key+' » n\'a aucun alias dans js/data/registre_champs.js : rien ne la lira.');
+  });
+})();
 
 /* controle de demarrage : une cle du registre absente de FIELDS ne remplirait
    jamais rien, en silence. C'est exactement l'oubli qui a coute BINGO et MIN DIV. */

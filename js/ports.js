@@ -7,7 +7,8 @@
    Le panneau n'a AUCUNE source de verite propre : il lit state.values,
    deja resolu par le parseur, et unresolvedKeys() pour la marque d'anomalie.
    Il ne relit aucun fichier et ne declenche aucune requete.
-   Depend de : data/fields.js (via state), state.js, dom.js, alert.js.
+   Depend de : data/registre_champs.js (identite), data/fields.js (via
+   state), state.js, dom.js, alert.js.
 ============================================================ */
 /* Quatre valeurs par panneau. La porte change de cle selon le terrain ; Type,
    Compagnie et Numero de vol sont les MEMES cles des deux cotes — un libelle, une ligne, une
@@ -17,10 +18,15 @@
    resoudrait par troncature a la parenthese, c'est-a-dire par le chemin que le
    point ouvert de la regle 4 du §A.5 n'a pas encore tranche. Dans un fichier, le
    libelle reste « Compagnie ». Les cles, elles, sont la seule source de verite. */
-const PORT_ROWS = {
-  dep: [['type','Type'], ['airline','Compagnie (OACI)'], ['fltnum','Numéro de vol'], ['portedep','Porte départ']],
-  arr: [['type','Type'], ['airline','Compagnie (OACI)'], ['fltnum','Numéro de vol'], ['portearr','Porte arrivée']]
-};
+/* Lot A (29/11/2026) : derive du registre unique, cases qui portent
+   `identite` (data/registre_champs.js), dans l'ordre de leur rang. */
+function portLignes(cote){
+  return champsOnglet('valeurs')
+    .filter(e=> e.identite && e.identite.cotes.indexOf(cote) >= 0)
+    .sort((a, b)=> a.identite.rang - b.identite.rang)
+    .map(e=> [e.id, e.identite.libelle]);
+}
+const PORT_ROWS = { dep:portLignes('dep'), arr:portLignes('arr') };
 const PORT_TITRE = { dep:'Identité · départ', arr:'Identité · arrivée' };
 
 let portOuvert = null, portFocus = null;

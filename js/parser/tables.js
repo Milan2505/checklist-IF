@@ -18,19 +18,19 @@ function cellsOf(l){ return l.trim().replace(/^\||\|$/g,'').split('|').map(c=>c.
    Sans ce contexte, "Altitude (Pieds)" ne peut pas etre departage (§A.5). */
 function tables(lines){
   const out = [];
-  let inCode = false, section = '';
+  let inCode = false, section = '', titre = '';     /* titre : forme brute, pour l'affichage (lot A) */
   for(let i = 0; i < lines.length; i++){
     if(/^```/.test(lines[i])){ inCode = !inCode; continue; }
     if(inCode) continue;
     const h = lines[i].match(/^#{1,6}\s+(.*)$/);
-    if(h){ section = normLabel(h[1].replace(/^§\s*/,'')); continue; }
+    if(h){ section = normLabel(h[1].replace(/^§\s*/,'')); titre = h[1].trim(); continue; }
     const g = lines[i].match(/^\s*\*\*(.+?)\*\*\s*:?\s*$/);
-    if(g){ section += ' ' + normLabel(g[1]); continue; }
+    if(g){ section += ' ' + normLabel(g[1]); titre += (titre ? ' · ' : '')+g[1].trim(); continue; }
     if(!/^\s*\|/.test(lines[i])) continue;
     if(!SEPARATEUR.test(lines[i+1] || '')) continue;
     let end = i + 2;
     while(end < lines.length && /^\s*\|/.test(lines[end]) && !SEPARATEUR.test(lines[end])) end++;
-    out.push({ headCells:cellsOf(lines[i]), from:i + 2, to:end, section:section });
+    out.push({ headCells:cellsOf(lines[i]), from:i + 2, to:end, section:section, titre:titre });
     i = end - 1;
   }
   return out;
@@ -67,7 +67,7 @@ function readValues(lines){
       }
       const e = regFor(label);
       if(!e){
-        rows.push({ line:i+1, label:label, ok:false, unknown:true, reason:'libellé non reconnu' });
+        rows.push({ line:i+1, label:label, ok:false, unknown:true, reason:'libellé non reconnu', titre:t.titre });
         continue;
       }
       const raw = cleanCell(cells[col] || '');

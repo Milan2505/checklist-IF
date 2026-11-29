@@ -70,6 +70,8 @@ function validateSheet(){
     save();
   }else{
     cartouche = null; refus = []; trace = null;
+    nonReconnues = []; sectionsAbsentes = [];
+    state.nonReconnues = []; state.sectionsAbsentes = [];
   }
   paintAlert();
   paintBadge();

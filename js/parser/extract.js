@@ -2,11 +2,42 @@
    LECTURE · EXTRACTION ET MODE DEBUG
    extractValues() est l'entree unique du lecteur ; cartouche, trace et
    refus portent le dernier releve. window.debugBriefing() les affiche.
-   Depend de : parser/tables.js, parser/labels.js.
+   Depend de : parser/tables.js, parser/labels.js,
+   data/registre_champs.js (SECTIONS_REV, LIBELLES_SANS_CASE, registreNorm).
 ============================================================ */
 let cartouche = null;      /* dernier relevé de completude, pour le bandeau */
 let trace = null;          /* dernier relevé de lecture, pour le mode debug */
 let refus = [];            /* valeurs refusées hors des 34 du cartouche */
+/* Lot A · lecture tolerante : rien ne se perd plus en silence.
+   nonReconnues : lignes de tableau dont le libelle n'est ni une case, ni
+   un reglage connu du formulaire (LIBELLES_SANS_CASE) ;
+   sectionsAbsentes : sections attendues d'une feuille (SECTIONS_REV) dont
+   le titre manque, avec leurs cases restees vides.
+   Copies dans state.nonReconnues et state.sectionsAbsentes quand la page
+   est la ; affichees par l'onglet ALERTES. */
+let nonReconnues = [];
+let sectionsAbsentes = [];
+
+/* titres de la feuille : titres markdown et lignes en gras isolees */
+function titresFeuille(lines){
+  const t = [];
+  let inCode = false;
+  lines.forEach(l=>{
+    if(/^```/.test(l)){ inCode = !inCode; return; }
+    if(inCode) return;
+    const h = l.match(/^#{1,6}\s+(.*)$/) || l.match(/^\s*\*\*(.+?)\*\*\s*:?\s*$/);
+    if(h) t.push(normLabel(h[1]));
+  });
+  return t;
+}
+function sectionsManquantes(lines, vals){
+  const titres = titresFeuille(lines);
+  return SECTIONS_REV.filter(s=> !titres.some(t=> s.motif.test(t))).map(s=>({
+    id:s.id, titre:s.titre,
+    cases:REGISTRE_CHAMPS.filter(e=> e.onglet === 'valeurs' && e.sources.rev === s.id && vals[e.id] === undefined)
+                         .map(e=> e.id)
+  }));
+}
 
 function extractValues(txt){
   const lines = txt.split('\n');
@@ -33,6 +64,11 @@ function extractValues(txt){
     return !(regFor(r.label) || {}).required;
   }).map(r=>({ key:r.key, label:cleanCell(r.label) || ('ligne '+r.line), line:r.line, reason:r.reason }));
   trace = read.rows;
+  nonReconnues = read.rows
+    .filter(r=> r.unknown && LIBELLES_SANS_CASE.indexOf(registreNorm(r.label)) < 0)
+    .map(r=>({ ligne:r.line, section:r.titre || '', texte:(lines[r.line-1] || '').trim() }));
+  sectionsAbsentes = sectionsManquantes(lines, out);
+  if(typeof state !== 'undefined'){ state.nonReconnues = nonReconnues; state.sectionsAbsentes = sectionsAbsentes; }
   return out;
 }
 

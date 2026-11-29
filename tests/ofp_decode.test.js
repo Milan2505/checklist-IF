@@ -285,7 +285,7 @@ Object.keys(parIndicatif).forEach(k=>{
 ------------------------------------------------------------ */
 const parseur = { console:{ error:()=>{}, log:()=>{}, warn:()=>{} } };
 vm.createContext(parseur);
-vm.runInContext(['js/data/fields.js', 'js/parser/registre.js', 'js/parser/labels.js', 'js/parser/validate.js']
+vm.runInContext(['js/data/registre_champs.js', 'js/data/fields.js', 'js/parser/registre.js', 'js/parser/labels.js', 'js/parser/validate.js']
   .map(lire).join('\n;\n')+'\n;this.FIELDS = FIELDS; this.REGISTRE = REGISTRE;', parseur);
 const CLES = parseur.FIELDS.map(f=> f[0]);
 const MAPV = require(path.join(RACINE, 'js/data/ofp_valeurs_map.js')).OFP_VALEURS_MAP;
