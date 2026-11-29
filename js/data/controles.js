@@ -94,13 +94,26 @@ const CONTROLES = [
     test: (v, ctx)=> !!ctx.type && !ctx.famille,
     message: (v, ctx)=> 'Type '+ctx.type+' inconnu de js/data/fms_types.js : FMS à choisir à la main.' },
 
-  /* ---------- coherence feuille REV / OFP ---------- */
+  /* ---------- coherence feuille REV / OFP ----------
+     Calculee sur la valeur ACTUELLE de la case. Si elle porte deja celle
+     de l'OFP (badge OFP, clic sur le badge ou Tout aligner), plus
+     d'avertissement : au plus une info qui rappelle ce que la feuille
+     annoncait. Sinon, avertissement, avec la valeur de la case et sa
+     source face a celle de l'OFP. */
   ...[['piste','Piste départ'], ['arrpiste','Piste arrivée'], ['degag','Dégagement'], ['fl','Niveau de croisière'],
       ['type','Type d\'avion'], ['immat','Immatriculation']].map(([k, nom])=>({
-    id:'rev_ofp_'+k, gravite:'avertissement', champs:[k],
-    si: ctx=> !!(ctx.rev[k] && ctx.vals[k]),
-    test: (v, ctx)=> String(ctx.rev[k]).replace(/\s+/g, '').toUpperCase() !== String(ctx.vals[k]).replace(/\s+/g, '').toUpperCase(),
-    message: (v, ctx)=> nom+' : '+ctx.rev[k]+' sur la feuille REV, '+ctx.vals[k]+' sur l\'OFP.'
+    id:'rev_ofp_'+k, gravite:'avertissement',
+    alertes: ctx=>{
+      const meme = (a, b)=> String(a).replace(/\s+/g, '').toUpperCase() === String(b).replace(/\s+/g, '').toUpperCase();
+      const ofp = ctx.vals[k], rev = ctx.rev[k], actuel = String(ctx.values[k] == null ? '' : ctx.values[k]).trim();
+      if(!ofp || !actuel) return [];
+      if(meme(actuel, ofp))
+        return rev && !meme(rev, ofp)
+          ? [{ gravite:'info', message: nom+' : la feuille REV annonçait '+rev+', OFP '+ofp+' retenu.', champs:[k] }] : [];
+      const src = ctx.source(k);
+      return [{ message: nom+' : '+actuel+(src === 'REV' ? ' sur la feuille REV' : src === 'manuel' ? ' saisi à la main' : ' dans la case')+
+        ', '+ofp+' sur l\'OFP.', champs:[k] }];
+    }
   })),
 
   /* ---------- vitesses ---------- */

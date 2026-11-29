@@ -698,7 +698,7 @@ Consignes `consignes_claude_code_registre_alertes_diagnostic.md`, trois lots, tr
 | `obligatoire_vide_fms` | bloquant | ligne obligatoire du FMS du type sans valeur (17 lignes FMS Airbus, 26 FMS A380 / A350 : identité du vol, CI, niveau, masses, carburant, pistes, vitesses, volets, poussée, transitions, VAPP, configuration) |
 | `obligatoire_vide` | avertissement | case obligatoire de Valeurs du vol vide (les 49 cellules des cartouches), dès qu'un vol est chargé |
 | `type_inconnu` | avertissement | type absent de `fms_types.js` |
-| `rev_ofp_piste`, `rev_ofp_arrpiste`, `rev_ofp_degag`, `rev_ofp_fl`, `rev_ofp_type`, `rev_ofp_immat` | avertissement | feuille REV et OFP différents, les deux valeurs montrées |
+| `rev_ofp_piste`, `rev_ofp_arrpiste`, `rev_ofp_degag`, `rev_ofp_fl`, `rev_ofp_type`, `rev_ofp_immat` | avertissement | feuille REV et OFP différents, les deux valeurs montrées. Correctif du 29/11/2026 (`?v=55`) : calculé sur la valeur actuelle de la case ; une case qui porte déjà la valeur de l'OFP (badge, Tout aligner) ne donne plus qu'une info « la feuille REV annonçait 22R, OFP 12 retenu » ; une saisie à la main différente de l'OFP reste un avertissement. Feuille SK2801, OFP DLH860, Tout aligner : 0 avertissement REV / OFP, 5 infos, AIRAC toujours en avertissement |
 | `v1_vr_v2` | bloquant | V1 ≤ VR ≤ V2 |
 | `vapp_vref` | avertissement | VAPP entre VREF + 5 et VREF + 15 |
 | `vitesse_bornes` | avertissement | vitesse hors des bornes du registre (V1, VR, V2, VREF, VAPP, vitesses du cartouche ⑥) |

@@ -71,15 +71,32 @@ ok(!de(l, 'section_absente').length, 'section SAISIE FMS présente : pas d\'aler
 l = alertes({ feuille:true, values:{ type:'B738' } });
 egal(de(l, 'type_inconnu').length, 1, 'type B738 : inconnu de fms_types.js');
 
-l = alertes({ feuille:true, ofp:OFP_MIN, values:{ type:'A320' },
-  rev:{ piste:'26R', arrpiste:'04L', degag:'LFKJ', fl:'330', type:'A320', immat:'D-AINA' } });
+/* coherence REV / OFP : sur la valeur ACTUELLE de la case */
+const REV6 = { piste:'26R', arrpiste:'04L', degag:'LFKJ', fl:'330', type:'A320', immat:'D-AINA' };
+const AUTO6 = { piste:1, arrpiste:1, degag:1, fl:1, type:1, immat:1 };
+l = alertes({ feuille:true, ofp:OFP_MIN, values:Object.assign({}, REV6), auto:AUTO6, rev:REV6 });
 ['piste','arrpiste','degag','fl','type','immat'].forEach(k=>{
   const a = de(l, 'rev_ofp_'+k)[0];
-  ok(a && a.gravite === 'avertissement', 'feuille et OFP diffèrent : '+k);
+  ok(a && a.gravite === 'avertissement', 'case REV différente de l\'OFP : avertissement '+k);
 });
-ok(/26R sur la feuille REV, 08L sur l'OFP/.test((de(l, 'rev_ofp_piste')[0] || {}).message), 'écart REV / OFP : les deux valeurs montrées');
-l = alertes({ feuille:true, ofp:OFP_MIN, values:{}, rev:{ piste:'08L', fl:'350' } });
+egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : 26R sur la feuille REV, 08L sur l\'OFP.', 'écart REV / OFP : les deux valeurs montrées');
+/* cases alignees sur l'OFP (Tout aligner : marque 2) : plus d'avertissement, une info */
+const ALIGNE = { piste:'08L', arrpiste:'22R', degag:'LFML', fl:'350', type:'A20N', immat:'N251SB' };
+l = alertes({ feuille:true, ofp:OFP_MIN, values:ALIGNE, ofpVals:{ piste:2, arrpiste:2, degag:2, fl:2, type:2, immat:2 }, rev:REV6 });
+egal(l.filter(a=> /^rev_ofp_/.test(a.regle) && a.gravite !== 'info').length, 0, 'cases alignées sur l\'OFP : aucun avertissement REV / OFP');
+egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : la feuille REV annonçait 26R, OFP 08L retenu.', 'case alignée : info qui rappelle la feuille');
+egal((de(l, 'rev_ofp_piste')[0] || {}).gravite, 'info', 'case alignée : info');
+/* une seule case alignee par son badge : les autres restent en avertissement */
+l = alertes({ feuille:true, ofp:OFP_MIN, values:Object.assign({}, REV6, { piste:'08L' }), auto:Object.assign({}, AUTO6, { piste:0 }), ofpVals:{ piste:2 }, rev:REV6 });
+ok((de(l, 'rev_ofp_piste')[0] || {}).gravite === 'info' && (de(l, 'rev_ofp_arrpiste')[0] || {}).gravite === 'avertissement', 'badge cliqué sur la piste seule : piste en info, arrivée en avertissement');
+/* saisie a la main differente de l'OFP : avertissement qui le dit */
+l = alertes({ feuille:true, ofp:OFP_MIN, values:{ piste:'26L' }, rev:REV6 });
+egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : 26L saisi à la main, 08L sur l\'OFP.', 'saisie à la main différente de l\'OFP : avertissement');
+/* feuille et OFP egaux, ou case vide : rien */
+l = alertes({ feuille:true, ofp:OFP_MIN, values:{ piste:'08L', fl:'350' }, auto:{ piste:1, fl:1 }, rev:{ piste:'08L', fl:'350' } });
 ok(!de(l, 'rev_ofp_piste').length && !de(l, 'rev_ofp_fl').length, 'feuille et OFP égaux : pas d\'alerte');
+l = alertes({ feuille:true, ofp:OFP_MIN, values:{}, rev:REV6 });
+egal(l.filter(a=> /^rev_ofp_/.test(a.regle)).length, 0, 'case vide : pas d\'alerte REV / OFP');
 
 l = alertes({ feuille:true, values:{ v1:'152', vr:'150', v2:'158', vref:'135', vapp:'160' } });
 egal((de(l, 'v1_vr_v2')[0] || {}).message, 'V1 152 / VR 150 / V2 158 : ordre incohérent.', 'V1 > VR : message');
@@ -176,6 +193,34 @@ function gabaritTextes(fichier, titre){
   console.log('  '+c.bloquant+' bloquante(s), '+c.avertissement+' avertissement(s), '+c.info+' info(s) · '+la.map(a=> a.regle).join(' '));
   egal(c.bloquant, 0, 'SK2801 chargée seule : aucune alerte bloquante');
   egal((de(la, 'coord_format')[0] || {}).gravite, 'info', 'SK2801 : « format 0911N/12434, sinon vide » en info, en attente de l\'OFP');
+
+  /* SK2801 chargee, OFP importe (DLH860, meme famille A320), Tout aligner :
+     plus aucun avertissement REV / OFP ; l'AIRAC reste un avertissement */
+  const fx = path.join(RACINE, 'exemples_simbrief/DLH860_EDDM-LFMN_A20N_v2.json');
+  if(!fs.existsSync(fx)){
+    console.log('· SK2801 + OFP + Tout aligner : fixture DLH860 absente (hors git), contrôle SAUTÉ');
+  }else{
+    console.log('· SK2801 chargée, OFP DLH860 importé, puis Tout aligner');
+    const j = JSON.parse(fs.readFileSync(fx, 'utf8'));
+    const n = OFP.ofpNormaliser(j), dd = OFP.ofpDerive(n);
+    dd.pilotId = j.params.user_id;
+    const ofpV = OFP.ofpValeurs(dd), cles = R.champsOnglet('valeurs').map(e=> e.id);
+    const ctxDe = e=> ({ values:e.values, auto:e.auto, ofpVals:e.ofpVals, rev:vals, ofp:n, feuille:true,
+      fmsFeuille:etat.s ? etat.s.rows : null, nonReconnues:etat.nonReconnues, sectionsAbsentes:etat.sectionsAbsentes });
+    const importe = OFP.ofpFusionValeurs({ values:Object.assign({}, vals), auto:auto, ofpVals:{} }, ofpV, cles);
+    const avant = alertes(ctxDe(importe)).filter(a=> /^rev_ofp_/.test(a.regle));
+    console.log('  après import : '+avant.map(a=> a.regle.replace('rev_ofp_', '')+' '+a.gravite.slice(0, 5)).join(', '));
+    ok(avant.some(a=> a.gravite === 'avertissement'), 'après import, avant alignement : écarts REV / OFP en avertissement');
+    const aligne = OFP.ofpAligner(importe, ofpV, cles);
+    const apres = alertes(ctxDe(aligne));
+    const ro = apres.filter(a=> /^rev_ofp_/.test(a.regle));
+    console.log('  après Tout aligner : '+ro.map(a=> a.regle.replace('rev_ofp_', '')+' '+a.gravite).join(', ')+
+                ' · '+A.ctrlCompte(apres).bloquant+' bloquante(s)');
+    egal(ro.filter(a=> a.gravite !== 'info').length, 0, 'SK2801 + OFP + Tout aligner : aucun avertissement REV / OFP');
+    ok(ro.length > 0 && ro.every(a=> /la feuille REV annonçait .+, OFP .+ retenu\.$/.test(a.message)), 'après alignement : des infos « la feuille REV annonçait …, OFP … retenu »');
+    egal((de(apres, 'airac_perime')[0] || {}).gravite, 'avertissement', 'après alignement : l\'AIRAC reste un avertissement');
+    egal(A.ctrlCompte(apres).bloquant, 0, 'après alignement : aucune alerte bloquante');
+  }
 }
 
 /* ------------------------------------------------------------
