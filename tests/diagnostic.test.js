@@ -38,7 +38,8 @@ function bloc(extra){
     version:'52', maintenant:MAINTENANT, navigateur:'Chrome 142 / Windows',
     vol:{ indicatif:'DLH860', orig:'EDDM', dest:'LFMN', type:ctx.type, fms:'FMS Airbus' },
     feuille:{ rev:'REV 27', heure:'15:12 UTC', nonReconnues:p.nonReconnues.length },
-    ofp:{ heure:'15:14 UTC', genere:'11:16 UTC', airac:'2611', pilote:'1312837' },
+    ofp:{ heure:'15:14 UTC', genere:'11:16 UTC', airac:'2611', pilote:'1312837',
+          reperes:D.diagReperes(p.ofp, OFP.OFP_REPERES) },
     alertes:al, nonReconnues:p.nonReconnues,
     obligatoires:{ onglet:ctx.onglet, ids:[].concat.apply([], obl.map(a=> a.champs.map(c=> c.id))) },
     erreurs:[{ heure:'15:14:02', message:'TypeError: x is undefined', source:'js/ofp.js:212' }],
@@ -55,7 +56,7 @@ egal(lignes[0], '## Diagnostic checklist-IF', 'titre');
  '- OFP : importé 15:14 UTC, généré 11:16 UTC, AIRAC 2611, Pilot ID 1312837']
   .forEach(l=> ok(lignes.indexOf(l) >= 0, 'ligne d\'en-tête : '+l));
 ['### Alertes (', '### Lignes de la feuille non reconnues', '### Cases obligatoires vides (FMS Airbus)',
- '### Erreurs JavaScript capturées', '### Dernières actions', '### Extrait OFP (chemins utilisés par les alertes)']
+ '### Erreurs JavaScript capturées', '### Dernières actions', '### Extrait OFP (chemins utilisés par les alertes)', '### Repères OFP']
   .forEach(s=> ok(lignes.some(l=> l.indexOf(s) === 0), 'section : '+s));
 ok(lignes.some(l=> /^- \[BLOQUANT\] v1_vr_v2 : V1 152 \/ VR 150 \/ V2 158 : ordre incohérent\. \(v1=152 manuel, vr=150 REV, v2=158 REV\)$/.test(l)),
    'alerte bloquante avec valeurs et sources');
@@ -63,6 +64,32 @@ ok(lignes.some(l=> l === '- l.48 (section ③ Vitesses et trajectoire) : « | Vi
 ok(lignes.some(l=> l === '- 15:14:02 TypeError: x is undefined (js/ofp.js:212)'), 'erreur JavaScript citée');
 ok(lignes.some(l=> l === '- 15:14 importer OFP 1312837 (200, 165 ko)'), 'action citée');
 ok(lignes.some(l=> l === '- origin.plan_rwy = "08L"'), 'extrait OFP : chemin cité par l\'alerte de piste');
+
+console.log('· repères OFP');
+{
+  egal(OFP.OFP_REPERES.length, 10, 'dix chemins fixes');
+  /* JSON construit : chaine, nombre, objet vide, chemin absent (weights.est_ldw) */
+  const J = { atc:{ callsign:'DLH860' }, general:{ route_distance:'473', costindex:46, initial_altitude:'35000' },
+    fuel:{ enroute_burn:'2858', plan_ramp:'5525' }, weights:{ est_zfw:'61657', est_tow:'66952' },
+    origin:{ icao_code:'EDDM', plan_rwy:'08L' }, destination:{ icao_code:'LFMN', plan_rwy:{} } };
+  const n = OFP.ofpNormaliser(J);
+  const tr = bloc({ ofp:n }).split('\n');
+  const i = tr.indexOf('### Repères OFP'), e = tr.findIndex(l=> l.indexOf('### Extrait OFP') === 0);
+  ok(i > e && e >= 0, 'section « Repères OFP » après l\'extrait');
+  egal(tr.slice(i + 1).filter(Boolean).join('\n'), [
+    '- general.route_distance = "473"', '- fuel.enroute_burn = "2858"', '- fuel.plan_ramp = "5525"',
+    '- weights.est_zfw = "61657"', '- weights.est_tow = "66952"', '- weights.est_ldw : absent du JSON',
+    '- general.costindex = 46', '- general.initial_altitude = "35000"', '- origin.plan_rwy = "08L"',
+    '- destination.plan_rwy = {}'].join('\n'), 'dix lignes, valeur brute du JSON, dans l\'ordre');
+  egal(D.diagReperes(JSON.parse(JSON.stringify(n)), OFP.OFP_REPERES).join('|'), D.diagReperes(n, OFP.OFP_REPERES).join('|'),
+       'repères gardés avec l\'OFP enregistré (aller-retour JSON du stockage)');
+  const ancien = lignes.slice(lignes.indexOf('### Repères OFP') + 1).filter(Boolean);
+  ok(ancien.length === 10 && ancien.every(l=> / : non gardé \(OFP importé avant la v58, à réimporter\)$/.test(l)),
+     'OFP gardé avant la v58 : la section reste, dix lignes « non gardé »');
+  const lb = OFP.ofpNormaliser(Object.assign({}, J, { params:{ units:'lbs' }, fuel:{ plan_ramp:'12180' } }));
+  ok(D.diagReperes(lb, OFP.OFP_REPERES).indexOf('fuel.plan_ramp = "12180"') >= 0 && Math.round(lb.m.ramp) === 5525,
+     'OFP en livres : repère brut 12180, masse convertie à part');
+}
 
 console.log('· Markdown');
 ok(lignes.filter(Boolean).every(l=> /^#{2,3} /.test(l) || /^- /.test(l)), 'chaque ligne est un titre ou un élément de liste');
@@ -85,8 +112,13 @@ const fixtures = fs.existsSync(DOSSIER) ? fs.readdirSync(DOSSIER).filter(f=> /\.
 if(!fixtures.length) console.log('· exemples_simbrief/ sans fichier .json (fixtures hors git) : contrôle sur un OFP réel SAUTÉ');
 fixtures.forEach(f=>{
   const n = OFP.ofpNormaliser(JSON.parse(fs.readFileSync(path.join(DOSSIER, f), 'utf8')));
+  const j = JSON.parse(fs.readFileSync(path.join(DOSSIER, f), 'utf8'));
   const b = bloc({ ofp:n, rev:{ piste:'26R', type:n.type } });
   ok(b.indexOf(n.metar) < 0 && (!n.route || b.indexOf(n.route) < 0), f+' : ni METAR ni route de l\'OFP dans le bloc');
+  const r = b.split('\n'), i = r.indexOf('### Repères OFP');
+  egal(r.slice(i + 1, i + 11).join('|'), OFP.OFP_REPERES.map(c=>{ const p = c.split('.');
+    return '- '+c+' = '+JSON.stringify(j[p[0]][p[1]]); }).join('|'), f+' : repères à la valeur brute du JSON');
+  console.log('  '+f+' : '+r.slice(i + 1, i + 11).map(l=> l.replace(/^- [a-z]+\./, '')).join(', '));
 });
 
 console.log('· journal, erreurs, ticket, version');

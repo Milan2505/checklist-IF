@@ -27,6 +27,12 @@ const OFP_CLIENT = 'saisie-vol-if';
    version est ignore au chargement, il faut reimporter */
 const OFP_VERSION = 1;
 const OFP_MOIS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
+/* diagnostic (diagnostic.js, section « Repères OFP ») : dix chemins fixes,
+   gardes avec l'objet normalise a la valeur brute du JSON, sans
+   conversion (livres, chaines, objet vide compris) */
+const OFP_REPERES = ['general.route_distance', 'fuel.enroute_burn', 'fuel.plan_ramp', 'weights.est_zfw',
+  'weights.est_tow', 'weights.est_ldw', 'general.costindex', 'general.initial_altitude',
+  'origin.plan_rwy', 'destination.plan_rwy'];
 
 /* ============================================================
    1 · LECTURE TOLERANTE DU JSON
@@ -55,6 +61,16 @@ function ofpBrut(x){
 function ofpListe(x){
   if(Array.isArray(x)) return x;
   return (x && typeof x === 'object') ? [x] : [];
+}
+/* { chemin: valeur brute } des chemins d'OFP_REPERES presents dans le
+   JSON ; un chemin absent n'y figure pas */
+function ofpReperes(j){
+  const out = {};
+  OFP_REPERES.forEach(c=>{
+    const p = c.split('.'), o = j[p[0]];
+    if(o && typeof o === 'object' && Object.prototype.hasOwnProperty.call(o, p[1])) out[c] = o[p[1]];
+  });
+  return out;
 }
 /* navlog : tableau en json=v2, objet { fix:[...] } en json=1 */
 function ofpFixes(j){
@@ -134,6 +150,7 @@ function ofpNormaliser(j){
 
   return {
     v: OFP_VERSION,
+    reperes: ofpReperes(j),                               /* diagnostic : valeurs brutes */
     callsign: callsign,
     type: ofpTxt(ac.icaocode) || ofpTxt(ac.icao_code),
     orig: orig, dest: dest,
@@ -658,7 +675,7 @@ if(typeof module !== 'undefined' && module.exports){
   module.exports = { ofpNum, ofpFixes, ofpAltn, ofpNormaliser, ofpValide, ofpDerive, ofpRoute, ofpMetar,
                      ofpTable, ofpLignes, ofpCellule, ofpCle, ofpSection, ofpNomFichier, OFP_FMT, OFP_VERSION,
                      ofpMinutes, ofpMach, ofpValeurs, ofpFusionValeurs, ofpComparaisons, ofpBilan,
-                     ofpBilanTexte, ofpReprendre, ofpRetablir, ofpAffiche };
+                     ofpBilanTexte, ofpReprendre, ofpRetablir, ofpAffiche, OFP_REPERES, ofpReperes };
 }
 
 /* ============================================================

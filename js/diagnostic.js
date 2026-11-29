@@ -8,7 +8,9 @@
    vivent en memoire, le temps de la session.
    Jamais de donnees personnelles au-dela du Pilot ID et de l'indicatif ;
    les valeurs de cases n'y figurent que dans les alertes ; de l'OFP, les
-   seuls chemins cites par les alertes.
+   chemins cites par les alertes, et les dix « Repères OFP » fixes
+   (OFP_REPERES, ofp.js : distance, carburant, masses, CI, niveau,
+   pistes), a leur valeur brute du JSON.
    Partie pure (diagnosticTexte, diagTicket) chargeable par Node.
 ============================================================ */
 const DIAG_ERREURS_MAX = 20, DIAG_ACTIONS_MAX = 10, DIAG_TICKET_MAX = 6000;
@@ -19,7 +21,7 @@ const diagHeure = (d, sec)=> d.toISOString().slice(11, sec ? 19 : 16);
 /* ------------------------------------------------------------
    BLOC MARKDOWN. d : { version, maintenant, navigateur,
    vol:{ indicatif, orig, dest, type, fms }, feuille:{ rev, heure, nonReconnues }
-   ou null, ofp:{ heure, genere, airac, pilote } ou null, alertes (moteur
+   ou null, ofp:{ heure, genere, airac, pilote, reperes (diagReperes) } ou null, alertes (moteur
    de controles), nonReconnues, obligatoires:{ onglet, ids }, erreurs,
    actions }
 ------------------------------------------------------------ */
@@ -54,7 +56,22 @@ function diagnosticTexte(d){
     if(!vus.has(t)){ vus.add(t); chemins.push(t); }
   }));
   liste('Extrait OFP (chemins utilisés par les alertes)', chemins);
+  /* toujours la, des qu'un OFP est importe : dix lignes fixes */
+  if(d.ofp) liste('Repères OFP', d.ofp.reperes || []);
   return L.join('\n')+'\n';
+}
+
+/* lignes de « Repères OFP » : n, l'OFP normalise ; chemins, OFP_REPERES
+   (ofp.js). Valeur brute du JSON, ecrite en JSON : "473" pour une
+   chaine, 46 pour un nombre, {} pour un objet vide. Un OFP garde avant
+   la v58 n'a pas ses reperes : il faut le reimporter. */
+function diagReperes(n, chemins){
+  return chemins.map(c=>{
+    if(!n || !n.reperes || typeof n.reperes !== 'object') return c+' : non gardé (OFP importé avant la v58, à réimporter)';
+    if(!Object.prototype.hasOwnProperty.call(n.reperes, c)) return c+' : absent du JSON';
+    const s = JSON.stringify(n.reperes[c]);
+    return c+' = '+(s.length > 80 ? s.slice(0, 80)+'…' : s);
+  });
 }
 
 /* ticket GitHub : le meme bloc, tronque a 6 000 caracteres */
@@ -92,7 +109,7 @@ function diagErreur(message, source, quand){
 }
 
 if(typeof module !== 'undefined' && module.exports){
-  module.exports = { diagnosticTexte, diagTicket, diagNavigateur, diagAction, diagErreur, diagActions, diagErreurs,
+  module.exports = { diagnosticTexte, diagReperes, diagTicket, diagNavigateur, diagAction, diagErreur, diagActions, diagErreurs,
                      DIAG_TICKET_MAX };
 }
 
@@ -133,7 +150,8 @@ function diagDonnees(){
     feuille: state.sheet ? { rev:state.sheetRev || 'REV ?', heure:diagFeuilleHeure,
                              nonReconnues:(state.nonReconnues || []).length } : null,
     ofp: n ? { heure:diagOfpHeure, genere:n.genere ? String(n.genere).slice(11, 16)+' UTC' : '',
-               airac:n.airac, pilote:diagPilote || String(val.pilotid || '').trim() } : null,
+               airac:n.airac, pilote:diagPilote || String(val.pilotid || '').trim(),
+               reperes:diagReperes(n, OFP_REPERES) } : null,
     alertes:al, nonReconnues:state.sheet ? (state.nonReconnues || []) : [],
     obligatoires:{ onglet:ctx.onglet || (ctx.vol ? 'Valeurs du vol' : ''),
                    ids:[].concat.apply([], obl.map(a=> a.champs.map(c=> c.id))) },

@@ -30,7 +30,7 @@ async function autoLoad(){
 }
 
 /* version de la page : egale au jeton de cache ?v=NN de index.html (diagnostic.js) */
-const VERSION = '57';
+const VERSION = '58';
 
 (async function(){
   diagBrancher();           /* boutons Copier le diagnostic et ticket GitHub */

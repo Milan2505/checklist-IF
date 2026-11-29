@@ -801,3 +801,16 @@ Consigne du 29/11/2026. Jeton de cache `?v=57`.
 |---|---|
 | Tests Node | **passé** : `ofp_decode` 1141, `controles` 127, `registre` 759, `diagnostic` 38 (jeton `?v=57` égal à `VERSION`), 0 échec |
 | Page, Chrome sans fenêtre, trois chargements | **passé** : page vide, ligne « Pilot ID non enregistré · saisir », bouton caché. Feuille SK2801 : « METTRE À JOUR AVEC L'OFP » visible. « saisir » 1312837 : clé écrite. Import, réimport, Nouveau vol puis import : aucune question au pilote, bouton toujours visible, case Identifiant du pilote à 1312837 (OFP), ligne et clé gardées par Nouveau vol. Vol réécrit à l'ancien format (45 cases rendues à la REV, sans marque) puis page rechargée : piste 08L, FL350, Pilot ID en OFP, 47 cases OFP, bilan « 47 remplis par l'OFP dont 34 différents de la feuille REV, 0 manuel, 17 REV conservés (non fournis par SimBrief) », marque enregistrée. REV 22R choisi puis page rechargée : choix gardé, pas de seconde fusion. Clé vidée, fusion forcée : le numéro de la case entre dans la clé. « modifier » vide : Pilot ID oublié, message affiché. Aucune erreur console. Captures à 1500 et 500 px vérifiées |
+
+## Diagnostic : repères OFP
+
+Consigne du 29/11/2026. Jeton de cache `?v=58`.
+
+- Nouvelle section fixe « ### Repères OFP » après l'extrait, présente dès qu'un OFP est importé, absente sinon. Dix lignes, toujours dans cet ordre : `general.route_distance`, `fuel.enroute_burn`, `fuel.plan_ramp`, `weights.est_zfw`, `weights.est_tow`, `weights.est_ldw`, `general.costindex`, `general.initial_altitude`, `origin.plan_rwy`, `destination.plan_rwy`.
+- Valeur brute du JSON, écrite en JSON : `"473"` pour une chaîne, `46` pour un nombre, `{}` pour un objet vide, sans conversion (un OFP en livres garde ses livres). L'objet normalisé ne garde que des valeurs converties : les dix valeurs brutes sont donc relevées à la lecture du JSON (`OFP_REPERES`, `ofpReperes`, `js/ofp.js`) et enregistrées avec l'OFP, ce qui les garde après un rechargement.
+- Chemin absent du JSON : « absent du JSON ». OFP enregistré avant la `v58`, sans ses repères : la section reste, chaque ligne dit « non gardé (OFP importé avant la v58, à réimporter) ».
+
+| Contrôle | Résultat |
+|---|---|
+| Tests Node | **passé** : `diagnostic` 47 (section après l'extrait ; dix lignes dans l'ordre ; chaîne, nombre, objet vide, chemin absent ; aller-retour JSON du stockage ; OFP sans repères ; OFP en livres : repère brut 12180, masse convertie à part ; DLH860 et N388SB : chaque ligne égale à la valeur du JSON ; page vide : six sections, sans repères), `controles` 127, `ofp_decode` 1141, `registre` 759, 0 échec |
+| Page, Chrome sans fenêtre | **passé** : sans OFP, section absente ; import DLH860 : dix lignes après l'extrait (`"473"`, `"2858"`, `"5525"`, `"61657"`, `"66952"`, `"64094"`, `"46"`, `"35000"`, `"08L"`, `"22R"`) ; page rechargée : identiques ; OFP enregistré sans repères puis page rechargée : dix lignes « non gardé ». Aucune erreur console |
