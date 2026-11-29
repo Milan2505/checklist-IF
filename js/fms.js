@@ -80,25 +80,30 @@ function saisieDd(v, plus){
 }
 
 /* ------------------------------------------------------------
-   COLONNE OFP (js/ofp.js)
-   Meme trois styles que la feuille, avec un petit libelle OFP ; NIL en
-   style vide. Ecart : la feuille a une valeur, l'OFP une autre, apres
-   retrait de « contrôle : », des espaces et de la casse. NIL n'est pas
-   une valeur : jamais d'ecart contre lui.
+   AVEC UN OFP, UNE VALEUR PAR LIGNE (v61), comme VALEURS DU VOL
+   La valeur retenue par ofpLignes (js/ofp.js), dans les trois styles de
+   la feuille, avec son badge de source : OFP, ou REV la ou la feuille
+   est gardee ; sans badge, le texte du gabarit. Dessous, le badge de
+   comparaison : « REV x » gris sous une valeur OFP dont la feuille
+   differe (un clic retablit la feuille), « OFP x » sous une valeur REV
+   retablie (un clic reprend l'OFP). Clic : ofpClicFms (ofp.js).
 ------------------------------------------------------------ */
-function ofpDd(v, plus){
-  const c = plus ? ' '+plus : '';
-  if(v === undefined) return '<dd class="ofp vide'+c+'">hors gabarit</dd>';
-  if(v === 'NIL') return '<dd class="ofp vide'+c+'"><span class="fms-tag">OFP</span>NIL</dd>';
-  if(v === 'vide') return '<dd class="ofp vide'+c+'"><span class="fms-tag">OFP</span>laisser vide</dd>';
-  if(FMS_CONTROLE.test(v))
-    return '<dd class="ofp ctl'+c+'"><span class="fms-tag">OFP contrôle</span>'+esc(v.replace(FMS_CONTROLE,''))+'</dd>';
-  return '<dd class="ofp'+c+'"><span class="fms-tag">OFP</span>'+esc(v)+'</dd>';
-}
-function fmsEcart(feuille, ofp){
-  if(feuille === null || ofp === undefined || ofp === 'NIL') return false;
-  const n = v=> String(v).replace(FMS_CONTROLE,'').replace(/\s+/g,'').toLowerCase();
-  return !!n(feuille) && n(feuille) !== n(ofp);
+function ligneDd(l){
+  const v = String(l.cell), ctl = FMS_CONTROLE.test(v), vide = v === 'vide' || v === 'NIL';
+  const cls = ['fms-un', ctl ? 'ctl' : vide ? 'vide' : '', l.src ? 'src-'+l.src.toLowerCase() : '']
+    .filter(Boolean).join(' ');
+  const tag = [l.src || '', ctl ? 'contrôle' : ''].filter(Boolean).join(' ');
+  const txt = v === 'vide' ? 'laisser vide' : ctl ? v.replace(FMS_CONTROLE,'') : v;
+  let dessous = '';
+  if(l.cmp){
+    const rev = l.cmp.src === 'REV', cv = String(l.cmp.v).replace(FMS_CONTROLE,'');
+    /* le titre porte la valeur entiere : un texte long de la feuille est coupe dans le badge */
+    dessous = '<button type="button" class="fms-cmp'+(rev ? ' cmp-rev' : '')+'" data-cle="'+esc(ofpCle(l.page, l.champ))+'"'+
+      ' data-src="'+l.cmp.src+'" title="'+esc((rev ? 'Valeur annoncée par la feuille REV' : 'Valeur calculée par SimBrief')+
+      ' (« '+cv+' ») : toucher pour la '+(rev ? 'rétablir' : 'reprendre'))+'">'+esc(l.cmp.src+' '+cv)+'</button>';
+  }else if(l.horsGabarit) dessous = '<span class="fms-hors">hors gabarit</span>';
+  return '<dd class="'+cls+'"><span class="fms-val">'+(tag ? '<span class="fms-tag">'+tag+'</span>' : '')+esc(txt)+'</span>'+
+    dessous+'</dd>';
 }
 
 /* REV 34 · nombre de lignes attendu, lu dans la phrase du §15 de la page de
@@ -141,19 +146,17 @@ function htmlSaisie(s, att, ref, o){
     (s.apres ? '<div class="md fms-note">'+md2html(s.apres)+'</div>' : '');
 }
 
-/* Avec un OFP : l'ordre de la table de correspondance, la valeur de la
-   feuille a cote (ou __), puis les lignes de la feuille hors gabarit.
-   Sans feuille, le compte est celui de la table, sans ecart. */
+/* Avec un OFP : l'ordre de la table de correspondance, une valeur par
+   ligne (ligneDd), puis les lignes de la feuille hors gabarit, valeur de
+   la feuille. Le compte reste celui de la feuille ; sans feuille, celui
+   de la table, sans ecart. */
 function htmlSaisieOfp(s, att, ref, o){
-  const lignes = [], parCle = {};
-  o.rows.forEach(r=>{
-    const l = { page:r.page, champ:r.champ, feuille:null, ofp:r.cell };
-    lignes.push(l); parCle[ofpCle(r.page, r.champ)] = l;
-  });
+  const lignes = o.rows.slice(), vues = {};
+  o.rows.forEach(r=>{ vues[ofpCle(r.page, r.champ)] = true; });
   if(s) s.rows.forEach(r=>{
-    const l = parCle[ofpCle(r.page, r.champ)];
-    if(l && l.feuille === null) l.feuille = r.saisie;
-    else lignes.push({ page:r.page, champ:r.champ, feuille:r.saisie, ofp:undefined });
+    const k = ofpCle(r.page, r.champ);
+    if(vues[k] === true){ vues[k] = 1; return; }            /* premiere occurrence : deja dans la table */
+    lignes.push({ page:r.page, champ:r.champ, cell:r.saisie, src:'REV', cmp:null, horsGabarit:true });
   });
   const pages = [], parPage = {};
   lignes.forEach(l=>{
@@ -163,13 +166,8 @@ function htmlSaisieOfp(s, att, ref, o){
   return '<div class="fms-vol-t">À taper pour ce vol</div>'+
     (s ? compteFms(s.rows.length, att, ref) : compteFms(o.rows.length, null, ref))+
     '<div class="fms-pages">'+pages.map(p=>
-      '<div class="fms-page"><div class="fms-page-t">'+esc(p)+'</div><dl class="fms-lignes avec-ofp'+(s ? '' : ' sans-feuille')+'">'+
-      parPage[p].map(l=>{
-        const e = fmsEcart(l.feuille, l.ofp) ? 'ecart' : '';
-        return '<dt data-cle="'+esc(ofpCle(l.page, l.champ))+'"'+(e ? ' class="ecart"' : '')+'>'+esc(l.champ)+'</dt>'+
-          (l.feuille === null ? '<dd class="vide fms-absent'+(e ? ' ecart' : '')+'">__</dd>' : saisieDd(l.feuille, e))+
-          ofpDd(l.ofp, e);
-      }).join('')+
+      '<div class="fms-page"><div class="fms-page-t">'+esc(p)+'</div><dl class="fms-lignes avec-ofp">'+
+      parPage[p].map(l=> '<dt data-cle="'+esc(ofpCle(l.page, l.champ))+'">'+esc(l.champ)+'</dt>'+ligneDd(l)).join('')+
       '</dl></div>').join('')+'</div>'+
     (s && s.apres ? '<div class="md fms-note">'+md2html(s.apres)+'</div>' : '')+
     ofpPiedHtml(o);
@@ -214,12 +212,14 @@ function fmsVolHtml(onglet, s, o, att, ref, aucune){
   return ligne+htmlSaisie(s, att, ref, o);
 }
 
-/* redessine quand la feuille, l'OFP, le type ou la DA (ligne BARO) changent */
-let fmsOfp, fmsDa, fmsType;
+/* redessine quand la feuille, l'OFP, le type, la DA (ligne BARO) ou une
+   ligne retablie sur la feuille (state.fmsRetablis) changent */
+let fmsOfp, fmsDa, fmsType, fmsRetablis;
 function paintFmsVol(){
   const ty = fmsTypeVol().type;
-  if(fmsSource === state.sheet && fmsOfp === state.ofp && fmsDa === state.values.da && fmsType === ty) return;
-  fmsSource = state.sheet; fmsOfp = state.ofp; fmsDa = state.values.da; fmsType = ty;
+  if(fmsSource === state.sheet && fmsOfp === state.ofp && fmsDa === state.values.da && fmsType === ty &&
+     fmsRetablis === state.fmsRetablis) return;
+  fmsSource = state.sheet; fmsOfp = state.ofp; fmsDa = state.values.da; fmsType = ty; fmsRetablis = state.fmsRetablis;
   const s = saisieFms(state.sheet);
   el.fmsVol.innerHTML = fmsVolHtml('a380', s, ofpPourOnglet('A388', s), fmsAttendu(), 'gabarit §15',
                                    'Aucune valeur FMS dans la feuille chargée.');

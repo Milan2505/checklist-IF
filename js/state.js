@@ -22,7 +22,8 @@ let state = { values:{}, auto:{}, ofpVals:{},   /* ofpVals : cases venues de l'O
               doc:null, rev:null,          /* dossier de reference */
               sheet:null, sheetRev:null, sheetCallsign:null, /* feuille du vol */
               ofp:null,                      /* OFP SimBrief importe */
-              pilote:null,                   /* Pilot ID SimBrief, garde dans PILOT_KEY */
+              fmsRetablis:{},                /* lignes FMS ou la feuille est retablie sur l'OFP (ofp.js, v61) */
+              pilote:null,                  /* Pilot ID SimBrief, garde dans PILOT_KEY */
               temps2:false };                /* valeurs deja fusionnees avec l'OFP prioritaire (v56) */
 let memoryOnly = false, docDirty = false, sheetDirty = false, ofpDirty = false;
 
@@ -60,7 +61,8 @@ function adopt(o){
   if(o.values && typeof o.values === 'object') state.values = Object.assign({}, o.values);
   if(o.auto   && typeof o.auto   === 'object') state.auto   = Object.assign({}, o.auto);
   if(o.ofpVals && typeof o.ofpVals === 'object') state.ofpVals = Object.assign({}, o.ofpVals);
-  if(typeof o.rev  === 'string') state.rev  = o.rev;
+  if(o.fmsRetablis && typeof o.fmsRetablis === 'object') state.fmsRetablis = Object.assign({}, o.fmsRetablis);
+  if(typeof o.rev === 'string') state.rev  = o.rev;
   if(typeof o.sheetRev === 'string') state.sheetRev = o.sheetRev;
   if(typeof o.sheetCallsign === 'string') state.sheetCallsign = o.sheetCallsign;
   if(o.temps2 === true) state.temps2 = true;
@@ -99,7 +101,7 @@ async function flush(){
   clearTimeout(saveTimer); saveTimer = null;
   try{
     await store.set(KEY, JSON.stringify({
-      values:state.values, auto:state.auto, ofpVals:state.ofpVals,
+      values:state.values, auto:state.auto, ofpVals:state.ofpVals, fmsRetablis:state.fmsRetablis,
       rev:state.rev, sheetRev:state.sheetRev, sheetCallsign:state.sheetCallsign, temps2:state.temps2
     }));
   }catch(e){

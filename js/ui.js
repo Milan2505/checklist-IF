@@ -54,7 +54,7 @@ el.btnReset.addEventListener('click', ()=>{
   if(!confirm('Nouveau vol : les valeurs du vol et l\'OFP importé s\'effacent. Le briefing chargé reste.')) return;
   state.values = {}; state.auto = {};
   /* l'OFP part avec les valeurs ; le Pilot ID memorise reste (ofp.js) */
-  state.ofp = null; ofpDirty = true; state.ofpVals = {};
+  state.ofp = null; ofpDirty = true; state.ofpVals = {}; state.fmsRetablis = {};
   el.ofpBilan.hidden = true; el.ofpBilan.textContent = '';
   paintBadge();
   FIELDS.forEach(([k])=>{

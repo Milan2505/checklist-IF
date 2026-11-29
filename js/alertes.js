@@ -24,7 +24,8 @@ const ctrlType = x=> ctrlBrin(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
 /* ------------------------------------------------------------
    CONTEXTE. p : { values, auto, ofpVals, rev (valeurs lues dans la
    feuille), ofp (OFP normalise), fmsFeuille (lignes de la section SAISIE
-   FMS du type dans la feuille, ou null), feuille (une feuille est
+   FMS du type dans la feuille, ou null), fmsRetablis (lignes FMS ou le
+   pilote a retabli la feuille, ofp.js), feuille (une feuille est
    chargee), nonReconnues, sectionsAbsentes, maintenant (Date) }
 ------------------------------------------------------------ */
 function controleContexte(p){
@@ -51,14 +52,15 @@ function controleContexte(p){
     else v[e.id] = s;
   });
   /* lignes FMS du type : celles de l'OFP s'il est de ce type, sinon celles
-     de la section de la feuille */
+     de la section de la feuille. Avec l'OFP, la valeur affichee par
+     l'onglet (v61) et sa source : OFP, ou REV la ou la feuille est gardee */
   let fms = [], onglet = '';
   if(famille){
     onglet = CTRL.FMS_TYPES[famille].onglet;
     let rows = null, src = '';
     if(n && CTRL.ofpTable(n.type) === CTRL.FMS_TYPES[famille].table){
-      const L = CTRL.ofpLignes(n, { values:values, sheet:p.fmsFeuille || null });
-      if(L){ rows = L.rows.map(r=>({ page:r.page, champ:r.champ, cell:r.cell })); src = 'OFP'; }
+      const L = CTRL.ofpLignes(n, { values:values, sheet:p.fmsFeuille || null, retablis:p.fmsRetablis || {} });
+      if(L){ rows = L.rows.map(r=>({ page:r.page, champ:r.champ, cell:r.cell, src:r.src })); src = 'OFP'; }
     }else if(p.fmsFeuille){
       rows = p.fmsFeuille.map(r=>({ page:r.page, champ:r.champ, cell:r.saisie })); src = 'REV';
     }
@@ -69,7 +71,7 @@ function controleContexte(p){
         const cell = r ? r.cell : null;
         return { id:e.id, page:e.section, champ:e.libelle, cell:cell,
                  obligatoire:e.obligatoire.indexOf(famille) >= 0,
-                 source: cell && cell !== 'NIL' ? src : 'vide' };
+                 source: cell && cell !== 'NIL' ? (r.src || src) : 'vide' };
       });
     }
   }
@@ -133,7 +135,7 @@ function contexteCourant(){
   const s = fam && state.sheet ? saisieFms(state.sheet, fmsSectionMotif(fam)) : null;
   return controleContexte({
     values:state.values, auto:state.auto, ofpVals:state.ofpVals, rev:state.sheet ? revValeurs : {},
-    ofp:state.ofp, fmsFeuille: s ? s.rows : null, feuille:!!state.sheet,
+    ofp:state.ofp, fmsFeuille: s ? s.rows : null, fmsRetablis:state.fmsRetablis || {}, feuille:!!state.sheet,
     nonReconnues:state.sheet ? (state.nonReconnues || []) : [],
     sectionsAbsentes:state.sheet ? (state.sectionsAbsentes || []) : [],
     maintenant:new Date()

@@ -598,32 +598,76 @@ function ofpCellule(v, mode){
   return mode === 'controle' ? 'contrôle : '+s : s;
 }
 
-/* ctx : { values: state.values, sheet: lignes de la section de la feuille }.
+/* meme valeur sur une ligne FMS : sans « contrôle : », sans espaces, sans casse */
+function ofpMemeLigne(a, b){
+  const n = v=> String(v == null ? '' : v).replace(/^contrôle\s*:\s*/, '').replace(/\s+/g, '').toLowerCase();
+  return n(a) === n(b);
+}
+
+/* ------------------------------------------------------------
+   UNE VALEUR PAR LIGNE (v61) : meme regle que VALEURS DU VOL (§A.4).
+   Chaque ligne de la table porte UNE valeur, cell, celle que l'onglet
+   affiche et que l'export ecrit, et sa source, src :
+   - l'OFP fournit la ligne (une valeur, « vide » compris) : elle
+     remplace celle de la feuille, src 'OFP' ; si la feuille disait autre
+     chose, cmp { src:'REV', v } donne le badge gris « REV x » dessous ;
+   - ligne retablie par ce badge (ctx.retablis, cle ofpCle) : valeur de
+     la feuille, src 'REV', et cmp { src:'OFP', v } pour revenir a l'OFP ;
+   - l'OFP ne la fournit pas (texte fixe, ligne « feuille » comme HOLD,
+     NIL de l'OFP, APPR sans ILS) : valeur de la feuille, src 'REV' ;
+     sans feuille, le texte du gabarit, le defaut ou NIL, src null ;
+   - BARO : la DA du panneau Valeurs passe avant la feuille ; src 'REV'
+     si elle egale la feuille, null sinon (DA saisie a la main, gardee).
+   Aucune ligne FMS ne se saisit dans la page : une saisie a la main n'y
+   arrive que par une case du panneau Valeurs (BARO).
+------------------------------------------------------------ */
+/* ctx : { values: state.values, sheet: lignes de la section de la feuille,
+   retablis: lignes ou le pilote a retabli la feuille }.
    force : 'A320' ou 'A388' pour appliquer une table quel que soit le type. */
 function ofpLignes(n, ctx, force){
   const table = force || (n && ofpTable(n.type));
   if(!n || !table) return null;
   const M = ofpMaps()[table], d = ofpDerive(n);
   ctx = ctx || {};
-  const feuille = {};
+  const feuille = {}, retablis = ctx.retablis || {};
   (ctx.sheet || []).forEach(r=>{
     const k = ofpCle(r.page, r.champ);
     if(!(k in feuille)) feuille[k] = r.saisie;
   });
   const notes = [];
+  let parFeuille = false;                      /* une ligne NIL de l'OFP reprise de la feuille */
   const rows = M.map(e=>{
-    const v = typeof e.v === 'function' ? e.v(d, ctx) : e.v;
-    let cell;
-    if(v === undefined){
-      const f = feuille[ofpCle(e.p, e.c)];
-      cell = f !== undefined && String(f).trim() ? String(f).trim() : (e.d !== undefined ? e.d : 'NIL');
-    }else cell = ofpCellule(v, e.m === 'feuille' ? 'saisie' : e.m);
+    const k = ofpCle(e.p, e.c);
+    const fb = feuille[k];
+    const f = fb !== undefined && String(fb).trim() ? String(fb).trim() : null;
+    let ofp, page, gabarit = e.d !== undefined ? e.d : 'NIL';
+    if(typeof e.v !== 'function'){
+      if(e.v !== undefined) gabarit = ofpCellule(e.v, e.m);        /* texte fixe du gabarit */
+    }else{
+      const v = e.v(d, ctx);
+      if(v !== undefined){
+        const c = ofpCellule(v, e.m === 'feuille' ? 'saisie' : e.m);
+        if(e.m === 'feuille') page = c;                              /* BARO : DA du panneau */
+        else if(c !== 'NIL') ofp = c;
+        else{ gabarit = 'NIL'; if(f !== null) parFeuille = true; }
+      }
+    }
+    let cell, src = null, cmp = null;
+    if(ofp !== undefined){
+      const diff = f !== null && !ofpMemeLigne(f, ofp);
+      if(diff && retablis[k]){ cell = f; src = 'REV'; cmp = { src:'OFP', v:ofp }; }
+      else{ cell = ofp; src = 'OFP'; if(diff) cmp = { src:'REV', v:f }; }
+    }else if(page !== undefined){
+      cell = page; src = f !== null && ofpMemeLigne(f, page) ? 'REV' : null;
+    }else if(f !== null){ cell = f; src = 'REV'; }
+    else cell = gabarit;
     const t = e.n ? e.n(d) : null;
     if(t && notes.indexOf(t) < 0) notes.push(t);
-    return { page:e.p, champ:e.c, mode:e.m, cell:cell };
+    return { page:e.p, champ:e.c, mode:e.m, cell:cell, src:src, cmp:cmp };
   });
   if(!n.to || !n.ldgCond)
-    notes.push('Analyse de piste absente de l\'OFP (désactivée dans SimBrief) : les lignes de performances restent en NIL.');
+    notes.push('Analyse de piste absente de l\'OFP (désactivée dans SimBrief) : les lignes de performances restent en NIL'+
+               (parFeuille ? ', ou gardent la valeur de la feuille REV.' : '.'));
   if(n.lb) notes.push('Masses de l\'OFP en livres, converties en kg puis en tonnes `[CALC]`.');
   return {
     table:table, type:n.type, rows:rows, notes:notes,
@@ -673,7 +717,7 @@ function ofpNomFichier(n){
 
 if(typeof module !== 'undefined' && module.exports){
   module.exports = { ofpNum, ofpFixes, ofpAltn, ofpNormaliser, ofpValide, ofpDerive, ofpRoute, ofpMetar,
-                     ofpTable, ofpLignes, ofpCellule, ofpCle, ofpSection, ofpNomFichier, OFP_FMT, OFP_VERSION,
+                     ofpTable, ofpLignes, ofpCellule, ofpCle, ofpMemeLigne, ofpSection, ofpNomFichier, OFP_FMT, OFP_VERSION,
                      ofpMinutes, ofpMach, ofpValeurs, ofpFusionValeurs, ofpComparaisons, ofpBilan,
                      ofpBilanTexte, ofpReprendre, ofpRetablir, ofpAffiche, OFP_REPERES, ofpReperes };
 }
@@ -697,6 +741,7 @@ function ofpAdopter(j, parBouton){
   const n = ofpNormaliser(j);
   if(!n){ toast('JSON non reconnu : pas un OFP SimBrief'); return false; }
   state.ofp = n;
+  state.fmsRetablis = {};          /* onglets FMS : le nouvel OFP reprend chaque ligne qu'il fournit */
   ofpDirty = true;
   diagOfpHeure = new Date().toISOString().slice(11, 16)+' UTC';     /* diagnostic.js */
   /* state.ofp ne garde pas le Pilot ID : il vit dans PILOT_KEY. Celui de
@@ -927,7 +972,12 @@ function ofpPourOnglet(onglet, s){
   const t = ofpTable(n.type);
   if(!t) return { horsGabarit:n.type || 'inconnu' };
   if(t !== onglet) return { autre:t, callsign:n.callsign, type:n.type };
-  return ofpLignes(n, { values:state.values, sheet: s ? s.rows : null });
+  return ofpLignes(n, ofpCtxFms(s));
+}
+/* contexte des lignes FMS : panneau Valeurs, section de la feuille, et
+   lignes ou le pilote a retabli la feuille (badge « REV x ») */
+function ofpCtxFms(s){
+  return { values:state.values, sheet: s ? s.rows : null, retablis:state.fmsRetablis || {} };
 }
 
 /* sous la liste : origine de l'OFP, notes de la table, export */
@@ -972,12 +1022,31 @@ function ofpTelecharger(txt, nom){
   toast(nom+' téléchargé');
 }
 
-/* la section exportee reprend les lignes « feuille » de la feuille chargee */
+/* la section exportee ecrit la valeur affichee de chaque ligne : celle de
+   l'OFP, ou de la feuille la ou l'OFP ne fournit rien ou la ou le pilote
+   l'a retablie */
 function ofpExportTexte(){
   const n = state.ofp;
   if(!n) return null;
   const s = saisieFms(state.sheet, ofpTable(n.type) === 'A388' ? FMS_SECTION : FA_SECTION);
-  return ofpSection(n, { values:state.values, sheet: s ? s.rows : null });
+  return ofpSection(n, ofpCtxFms(s));
+}
+
+/* badge sous une ligne FMS : « REV x » retablit la feuille, « OFP x »
+   reprend l'OFP. Le choix part avec la sauvegarde ; un nouvel import
+   l'efface, comme pour VALEURS DU VOL */
+function ofpClicFms(e){
+  const b = e.target && e.target.closest ? e.target.closest('.fms-cmp') : null;
+  if(!b || !state.ofp) return;
+  const k = b.getAttribute('data-cle'), rev = b.getAttribute('data-src') === 'REV';
+  const r = Object.assign({}, state.fmsRetablis);
+  if(rev) r[k] = 1; else delete r[k];
+  state.fmsRetablis = r;
+  refreshValues();                 /* onglets FMS et ALERTES */
+  save();
+  const neuf = Array.from(e.currentTarget.querySelectorAll('.fms-cmp')).find(x=> x.getAttribute('data-cle') === k);
+  if(neuf) neuf.focus({ preventScroll:true });
+  diagAction((rev ? 'rétablir la valeur REV de la ligne FMS ' : 'reprendre la valeur OFP de la ligne FMS ')+k);
 }
 
 function ofpExportClic(e){
@@ -994,6 +1063,8 @@ if(typeof document !== 'undefined' && typeof el !== 'undefined' && el.btnOfp){
   el.btnOfpReste.addEventListener('click', ofpImporter);      /* meme import, meme Pilot ID */
   el.fmsVol.addEventListener('click', ofpExportClic);
   el.fmsAirbusVol.addEventListener('click', ofpExportClic);
+  el.fmsVol.addEventListener('click', ofpClicFms);
+  el.fmsAirbusVol.addEventListener('click', ofpClicFms);
   el.valGrid.addEventListener('click', ofpClicComparaison);
   el.btnPilote.addEventListener('click', ofpClicPilote);
 }

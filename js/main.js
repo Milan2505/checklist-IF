@@ -31,7 +31,7 @@ async function autoLoad(){
 
 /* version de la page : egale au jeton de cache ?v=NN de index.html (diagnostic.js) ;
    la pastille « v60 » du bandeau la lit, elle suit donc chaque increment du jeton */
-const VERSION = '60';
+const VERSION = '61';
 
 (async function(){
   el.versionTag.textContent = 'v'+VERSION;   /* pastille grise, a droite du bandeau */

@@ -144,13 +144,16 @@ header{
 .ofp-bilan{margin:0 0 12px;font-family:var(--mono);font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
 /* badge de comparaison sous la case : « OFP x » sous une valeur REV ou
    saisie (un clic reprend l'OFP), « REV x » en gris, plus discret, sous une
-   valeur OFP dont la feuille differe (un clic retablit la feuille) */
-.fld-cmp{grid-row:3;justify-self:start;align-self:start;height:17px;margin:0;font-family:var(--mono);font-size:10.5px;
+   valeur OFP dont la feuille differe (un clic retablit la feuille).
+   .fms-cmp : le meme badge sous une ligne des onglets FMS (v61) */
+.fld-cmp{grid-row:3;justify-self:start;align-self:start}
+.fld-cmp,.fms-cmp{height:17px;margin:0;font-family:var(--mono);font-size:10.5px;font-weight:400;
   line-height:15px;letter-spacing:.04em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
   color:var(--cyan);background:transparent;border:1px solid #24414e;border-radius:20px;padding:0 8px;cursor:pointer}
-.fld-cmp:hover,.fld-cmp:focus-visible{border-color:var(--cyan);outline:none}
-.fld-cmp.cmp-rev{color:var(--muted);border-color:#2b3d47}
-.fld-cmp.cmp-rev:hover,.fld-cmp.cmp-rev:focus-visible{border-color:var(--muted);color:var(--txt)}
+.fld-cmp:hover,.fld-cmp:focus-visible,.fms-cmp:hover,.fms-cmp:focus-visible{border-color:var(--cyan);outline:none}
+.fld-cmp.cmp-rev,.fms-cmp.cmp-rev{color:var(--muted);border-color:#2b3d47}
+.fld-cmp.cmp-rev:hover,.fld-cmp.cmp-rev:focus-visible,
+.fms-cmp.cmp-rev:hover,.fms-cmp.cmp-rev:focus-visible{border-color:var(--muted);color:var(--txt)}
 /* temps 2 : « Mettre à jour avec l'OFP », sous les blocs aeroport */
 .ofp-raccourci{margin:-4px 0 14px}
 .ofp-raccourci .btn{border-color:#1c4453;color:var(--cyan)}
@@ -206,16 +209,13 @@ header{
 .fms-tag{font-family:var(--mono);font-size:9.5px;font-weight:400;letter-spacing:.08em;text-transform:uppercase;
   color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:1px 5px;margin-right:7px;vertical-align:2px}
 .fms-note{font-size:13px;color:var(--muted);padding:0 0 6px}
-/* colonne OFP (js/ofp.js) : la valeur de SimBrief a cote de celle de la
-   feuille ; une ligne en ecart porte un fond ambre tres leger */
-.fms-lignes.avec-ofp{grid-template-columns:minmax(0,1fr) auto auto}
-.fms-lignes.avec-ofp dd{font-size:16px;max-width:31vw}
-.fms-lignes.avec-ofp dd.ctl{font-size:13px}
-.fms-lignes.avec-ofp dd.vide{font-size:12.5px}
-.fms-lignes dd.ofp{color:var(--cyan)}
-.fms-lignes dd.ofp.ctl,.fms-lignes dd.ofp.vide{color:var(--muted)}
-.fms-lignes .ecart{background:color-mix(in srgb, var(--amber) 10%, transparent);border-radius:4px}
-.fms-lignes dt.ecart{color:var(--amber)}
+/* avec un OFP (v61) : une valeur par ligne, comme VALEURS DU VOL. Badge de
+   source dans la valeur, OFP en cyan, REV en gris ; dessous, le badge de
+   comparaison (.fms-cmp, plus haut), aligne sur la valeur */
+.fms-lignes dd.fms-un{display:flex;flex-direction:column;align-items:flex-end;gap:3px}
+.fms-lignes dd.src-ofp .fms-tag{color:var(--cyan);border-color:#24414e}
+.fms-lignes dd.src-rev .fms-tag{border-color:#2b3d47}
+.fms-hors{font-family:var(--body);font-size:11px;font-weight:400;color:var(--muted)}
 .ofp-export{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 14px}
 .fms-methode{border-top:1px solid var(--line)}
 .fms-methode summary{cursor:pointer;padding:12px 14px;font-family:var(--display);font-size:13px;
@@ -406,14 +406,13 @@ header{
   /* Valeurs du vol */
   .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
   /* FMS : les pages du MCDU en colonnes ; dans une colonne etroite, une
-     ligne s'empile : libelle, valeur de la feuille, valeur OFP. Sans
-     feuille chargee, le repere « __ » de chaque ligne est masque. */
+     ligne s'empile : libelle, valeur, puis le badge de comparaison. */
   .fms-pages{column-count:4;column-gap:18px}
   .fms-page{break-inside:avoid}
-  .fms-lignes,.fms-lignes.avec-ofp{grid-template-columns:minmax(0,1fr);gap:1px 10px}
+  .fms-lignes{grid-template-columns:minmax(0,1fr);gap:1px 10px}
   .fms-lignes dt{margin-top:5px}
-  .fms-lignes dd,.fms-lignes.avec-ofp dd{text-align:left;max-width:none}
-  .fms-lignes.sans-feuille dd.fms-absent{display:none}
+  .fms-lignes dd{text-align:left;max-width:none}
+  .fms-lignes dd.fms-un{align-items:flex-start}
   /* Liens : quatre liens, quatre colonnes au plus ; une carte depliee prend
      toute la largeur, et son cadre avec elle */
   .liens{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}

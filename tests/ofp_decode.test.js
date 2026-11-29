@@ -278,6 +278,101 @@ Object.keys(parIndicatif).forEach(k=>{
 });
 
 /* ------------------------------------------------------------
+   5 bis · ONGLETS FMS : UNE VALEUR PAR LIGNE (v61)
+   Meme regle que VALEURS DU VOL : la ligne que l'OFP fournit prend sa
+   valeur (badge « REV x » si la feuille differait), les autres gardent
+   la feuille ; un clic sur « REV x » retablit la feuille. OFP SK2801
+   construit ici (aucun OFP SK2801 dans exemples_simbrief/, et ce
+   controle tourne aussi sur GitHub), feuille SK2801 REV 37 des archives.
+------------------------------------------------------------ */
+console.log('· onglets FMS : une valeur par ligne (feuille SK2801 REV 37, OFP SK2801 construit)');
+vm.runInContext(lire('js/render.js'), bac);
+bac.ofpCle = OFP.ofpCle;
+const nSk = { v:1, callsign:'SAS2801', type:'A20N', orig:'EKCH', dest:'LPPT', altn:'LPFR',
+  rwyDep:'12', rwyArr:'02', initAlt:38000, ci:27, sid:'LANG3B', star:'XAMA2A', routeDist:1459,
+  route:'LANG3B WOODY N872 CIV UN872 ERIGA XAMA2A', toc:{ oat:-59, lat:54.57, lon:10.08 },
+  origElev:17, origTransAlt:5000, destElev:374, destTransAlt:4000, destTransLvl:50,
+  airac:'2611', genere:'2026-11-29T16:53:00Z', depart:'2026-11-29T17:30:00Z',
+  m:{ zfw:57500, ramp:9900, taxi:200, trip:7400, cont:370, altn:1500, reserve:1100, extra:0, tow:67200, ldw:59800 },
+  to:{ v1:143, vr:147, v2:148, flap:'1', thrust:'FLEX', flex:66, bleed:'ON', anti:'OFF', crs:118 },
+  ldgCond:{ flap:'FULL', vref:131 }, ldg:{ id:'02', ils:'109.10', crs:25, hw:0 } };
+const secSk = bac.saisieFms(lire('archives/feuille_simbrief_SK2801_EKCH_LPPT_REV37.md'), /^## SAISIE FMS A20N\b/);
+ok(!!secSk && secSk.rows.length === 39, 'SK2801 REV 37 : section SAISIE FMS A20N de 39 lignes');
+const ctxSk = { values:{}, sheet:secSk ? secSk.rows : null };
+const Lsk = OFP.ofpLignes(nSk, ctxSk);
+const ligneSk = (L, p, c)=> L.rows.find(r=> r.page === p && r.champ === c) || {};
+egal(Lsk.rows.length, 39, 'SK2801 + OFP : 39 lignes, compte inchangé');
+ok(Lsk.rows.every(r=> typeof r.cell === 'string' && r.cell && ['OFP', 'REV', null].indexOf(r.src) >= 0),
+   'SK2801 + OFP : une valeur et une source par ligne');
+ok(Lsk.rows.every(r=> !r.cmp || (r.src === 'OFP' && r.cmp.src === 'REV' && !OFP.ofpMemeLigne(r.cmp.v, r.cell))),
+   'SK2801 + OFP : badge « REV x » seulement sous une valeur OFP dont la feuille diffère');
+/* regle 1 et 4 : l'OFP remplace la feuille, « contrôle : » compris */
+[['PERF TAKE OFF', 'RWY', 'contrôle : 12', 'contrôle : 22R'], ['PERF TAKE OFF', 'V1', 'contrôle : 143', 'contrôle : 141'],
+ ['PERF TAKE OFF', 'VR', 'contrôle : 147', 'contrôle : 143'], ['PERF TAKE OFF', 'V2', 'contrôle : 148', 'contrôle : 146'],
+ ['PERF TAKE OFF', 'FLEX TO TEMP', 'contrôle : 66', 'contrôle : 58'], ['INIT', 'COST INDEX', 'contrôle : 27', 'contrôle : cost index de l\'OFP'],
+ ['INIT', 'CRZ FL', 'FL380', 'FL360'], ['INIT', 'CRZ TEMP', '-59', null], ['DEPARTURE', 'SID', 'LANG3B', 'SID de l\'OFP'],
+ ['ARRIVAL', 'STAR', 'XAMA2A', 'STAR de l\'OFP'], ['F-PLN', 'DIST', 'contrôle : 1459', null], ['PERF APPR', 'VAPP', 'contrôle : 136', null]
+].forEach(([p, c, cell, rev])=>{
+  const r = ligneSk(Lsk, p, c);
+  egal(r.cell, cell, 'SK2801 + OFP · '+p+' · '+c+' : valeur OFP');
+  egal(r.src, 'OFP', 'SK2801 + OFP · '+p+' · '+c+' : badge OFP');
+  ok(r.cmp && r.cmp.src === 'REV' && (rev === null || r.cmp.v === rev), 'SK2801 + OFP · '+p+' · '+c+' : badge « REV '+(rev || 'feuille')+' » dessous');
+});
+ok(ligneSk(Lsk, 'AIRWAYS', 'Route').src === 'OFP' && ligneSk(Lsk, 'AIRWAYS', 'Route').cmp, 'SK2801 + OFP · Route : valeur OFP, badge « REV x »');
+/* meme valeur des deux cotes : badge OFP, rien dessous */
+['FROM', 'TO', 'FLT NBR', 'ALTN'].forEach(c=> ok(ligneSk(Lsk, 'INIT', c).src === 'OFP' && !ligneSk(Lsk, 'INIT', c).cmp,
+   'SK2801 + OFP · INIT · '+c+' : même valeur, pas de badge « REV x »'));
+egal(ligneSk(Lsk, 'PERF APPR', 'LDG CONF').cmp, null, 'SK2801 + OFP · LDG CONF : FULL des deux côtés, pas de badge');
+/* regle 2 : l'OFP ne fournit pas la ligne, la feuille reste */
+['Point', 'INB CRS', 'TURN', 'TIME/DIST'].forEach(c=>{
+  const r = ligneSk(Lsk, 'HOLD', c), f = secSk.rows.find(x=> x.page === 'HOLD' && x.champ === c).saisie;
+  ok(r.cell === f && r.src === 'REV' && !r.cmp, 'SK2801 + OFP · HOLD · '+c+' : valeur de la feuille, badge REV, inchangée');
+});
+['DEPARTURE', 'ARRIVAL'].forEach(p=> ok(ligneSk(Lsk, p, 'Validation').cell === 'INSERT*' && ligneSk(Lsk, p, 'Validation').src === 'REV',
+   'SK2801 + OFP · '+p+' · Validation : texte fixe de la feuille, badge REV'));
+ok(ligneSk(Lsk, 'INIT', 'Première action').src === 'REV', 'SK2801 + OFP · Première action : texte fixe de la feuille, badge REV');
+/* sans feuille : l'OFP et le gabarit, aucun badge REV */
+const LskSeul = OFP.ofpLignes(nSk, ctxVide);
+ok(LskSeul.rows.every(r=> !r.cmp && r.src !== 'REV'), 'OFP seul : ni badge REV, ni badge de comparaison');
+egal(ligneSk(LskSeul, 'HOLD', 'Point').cell, 'vide', 'OFP seul · HOLD · Point : défaut du gabarit');
+egal(ligneSk(LskSeul, 'HOLD', 'Point').src, null, 'OFP seul · HOLD · Point : sans badge');
+/* NIL de l'OFP (analyse de piste absente) : la feuille reste */
+const nSkSansTlr = Object.assign({}, nSk, { to:null, ldgCond:null, ldg:null });
+const LsT = OFP.ofpLignes(nSkSansTlr, ctxSk);
+ok(ligneSk(LsT, 'PERF TAKE OFF', 'V1').cell === 'contrôle : 141' && ligneSk(LsT, 'PERF TAKE OFF', 'V1').src === 'REV',
+   'sans TLR + feuille · V1 : valeur de la feuille, badge REV');
+egal(ligneSk(OFP.ofpLignes(nSkSansTlr, ctxVide), 'PERF TAKE OFF', 'V1').cell, 'NIL', 'sans TLR, sans feuille · V1 : NIL');
+ok(LsT.notes.some(t=> /gardent la valeur de la feuille REV/.test(t)), 'sans TLR + feuille : la note le dit');
+/* badge « REV x » touche : la feuille revient, « OFP x » dessous */
+const cleV1 = OFP.ofpCle('PERF TAKE OFF', 'V1');
+const Lret = OFP.ofpLignes(nSk, { values:{}, sheet:ctxSk.sheet, retablis:{ [cleV1]:1 } });
+const v1r = ligneSk(Lret, 'PERF TAKE OFF', 'V1');
+ok(v1r.cell === 'contrôle : 141' && v1r.src === 'REV' && v1r.cmp && v1r.cmp.src === 'OFP' && v1r.cmp.v === 'contrôle : 143',
+   'V1 rétablie : contrôle : 141 de la feuille, badge REV, « OFP 143 » dessous');
+egal(ligneSk(Lret, 'PERF TAKE OFF', 'VR').cell, 'contrôle : 147', 'V1 rétablie : VR reste à l\'OFP');
+/* regle 5 : l'export ecrit la valeur affichee, 39 lignes */
+[['sans clic', ctxSk, Lsk], ['V1 rétablie', { values:{}, sheet:ctxSk.sheet, retablis:{ [cleV1]:1 } }, Lret]].forEach(([nom, cx, L])=>{
+  const s = bac.saisieFms(OFP.ofpSection(nSk, cx), /^## SAISIE FMS A20N\b/);
+  egal(s.rows.length, 39, 'export SK2801 + OFP, '+nom+' : 39 lignes');
+  egal(s.rows.map(r=> r.saisie).join('\n'), L.rows.map(r=> r.cell).join('\n'), 'export SK2801 + OFP, '+nom+' : valeurs affichées');
+});
+/* BARO (table A388) : la DA du panneau Valeurs ; saisie a la main, elle reste, sans badge */
+const baro = (vals, f)=> ligneSk(OFP.ofpLignes(nSk, { values:vals, sheet: f ? [{ page:'APPR', champ:'BARO', saisie:f }] : null }, 'A388'), 'APPR', 'BARO');
+ok(baro({ da:'280' }, '280').src === 'REV' && baro({ da:'280' }, '280').cell === '280', 'BARO : DA égale à la feuille, badge REV');
+ok(baro({ da:'280' }, '350').cell === '280' && baro({ da:'280' }, '350').src === null && !baro({ da:'280' }, '350').cmp,
+   'BARO : DA saisie à la main gardée, sans badge');
+ok(baro({}, '350').cell === '350' && baro({}, '350').src === 'REV', 'BARO : sans DA, la feuille, badge REV');
+/* rendu d'une ligne (fms.js) : une valeur, son badge, le badge de comparaison */
+const dd = bac.ligneDd(ligneSk(Lsk, 'PERF TAKE OFF', 'V1'));
+ok((dd.match(/<dd\b/g) || []).length === 1 && /class="fms-un ctl src-ofp"/.test(dd) && /<span class="fms-tag">OFP contrôle<\/span>143/.test(dd),
+   'rendu V1 : une seule valeur, badge « OFP contrôle », 143');
+ok(/<button type="button" class="fms-cmp cmp-rev" data-cle="perf take off\|v1" data-src="REV"[^>]*>REV 141<\/button>/.test(dd),
+   'rendu V1 : badge gris « REV 141 » cliquable');
+ok(/src-rev/.test(bac.ligneDd(ligneSk(Lsk, 'HOLD', 'Point'))) && !/fms-cmp/.test(bac.ligneDd(ligneSk(Lsk, 'HOLD', 'Point'))),
+   'rendu HOLD · Point : badge REV, aucun badge dessous');
+ok(/>OFP 143<\/button>/.test(bac.ligneDd(v1r)) && /class="fms-cmp"/.test(bac.ligneDd(v1r)), 'rendu V1 rétablie : badge « OFP 143 »');
+
+/* ------------------------------------------------------------
    6 · PANNEAU VALEURS DU VOL REMPLI PAR L'OFP
    Valeurs attendues relevees dans le JSON et le LIDO du meme vol ;
    chaque valeur repasse par validate() du parseur (registre.js) et doit

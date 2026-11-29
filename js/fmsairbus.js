@@ -55,12 +55,14 @@ function faAttendu(){
   return null;
 }
 
-/* l'OFP importe (ofp.js) s'affiche a cote, rendu commun dans fms.js */
-let faOfp, faType;
+/* l'OFP importe (ofp.js) : une valeur par ligne, rendu commun dans fms.js ;
+   redessine aussi quand le pilote retablit une ligne (state.fmsRetablis) */
+let faOfp, faType, faRetablis;
 function paintFmsAirbusVol(){
   const ty = fmsTypeVol().type;
-  if(faSource === state.sheet && faDoc === state.doc && faOfp === state.ofp && faType === ty) return;
-  faSource = state.sheet; faDoc = state.doc; faOfp = state.ofp; faType = ty;
+  if(faSource === state.sheet && faDoc === state.doc && faOfp === state.ofp && faType === ty &&
+     faRetablis === state.fmsRetablis) return;
+  faSource = state.sheet; faDoc = state.doc; faOfp = state.ofp; faType = ty; faRetablis = state.fmsRetablis;
   const s = saisieFms(state.sheet, FA_SECTION);
   el.fmsAirbusVol.innerHTML = fmsVolHtml('airbus', s, ofpPourOnglet('A320', s), faAttendu(), 'gabarit §2.5 du dossier',
                                          'Aucune valeur FMS Airbus dans la feuille chargée.');
