@@ -575,3 +575,51 @@ Rejoué dans une fenêtre Chrome (non headless), profil vierge, piloté par le p
 | 2 · Import N388SB sur la page locale | **passé** : feuille REV 27 chargée, deux saisies à la main (ZFW, DA), puis import par le bouton (réponse SimBrief simulée). Bilan « 45 champs remplis par l'OFP, 1 conservé (saisie manuelle), 18 non fournis par SimBrief » ; 45 badges ; ZFW `330000` conservé sans badge ; passagers de la feuille (158) remplacés par 392 avec badge ; porte `T2`, masse à vide IF, autobrake, compagnie et numéro de vol de la feuille intacts ; V1 corrigée à la main : badge retiré. Rechargement : 44 badges, valeurs et marques identiques, feuille relue sans rien écraser. Nouveau vol : tout effacé, bilan caché. Aucune erreur console |
 | 3 · Onglets FMS | **passé** : A380-800 FMS à 79 lignes avant et après rechargement ; FMS Airbus renvoie vers l'onglet A380 pour un OFP A388 |
 | 4 · `?v=50`, LF, tiret long | **passé** |
+
+## Tri du dépôt
+
+Consignes `consignes_claude_code_valeurs_vol_et_tri.md`, lot 2. Commit séparé, annulable seul : il ne touche aucun fichier de code, ni `index.html`.
+
+Inventaire des 157 fichiers suivis (92 captures comprises) : tous les scripts et la feuille de style sont référencés par `index.html`, et les 92 captures de `img/fms-airbus/` par `js/data/fms_airbus.js`, sans manque ni surplus. La page ne charge que deux documents, `briefing.md` (`js/main.js`, `js/rev.js`) et `page_A380-800_FMS.md` (`js/fms.js`), plus `feuille.md` s'il existe. Les fichiers déplacés ne sont cités que dans deux commentaires (`.markdownlint.yaml`, `.vscode/settings.json`, à titre d'exemple), aucun lien de la page ne pointe vers eux.
+
+### Déplacés dans `archives/`, contenu inchangé
+
+| Fichiers | Motif |
+|---|---|
+| `briefing_prevol_IF_REV21.md` à `briefing_prevol_IF_REV36.md` (16) | archives du dossier, plus chargées par la page ; la REV courante reste `briefing.md` |
+| `feuille_simbrief_EW9743_LSGG_EDDL_REV27.md`, `feuille_simbrief_U21703_LFMN_LEIB_REV27.md` | feuilles de vol REV 27, données de vol plus chargées par la page |
+
+### Supprimés (l'historique git les garde)
+
+| Fichier | Motif |
+|---|---|
+| `consignes_claude_code_FMS_Airbus.md` | appliquée, consignée ici (« Onglet FMS Airbus · tutoriel MCDU en 92 captures ») |
+| `consignes_claude_code_decodeur_OFP.md` | appliquée, consignée ici (« Décodeur OFP SimBrief ») |
+| `consignes_claude_code_liens_apercu.md` | appliquée, consignée ici (« Onglet LIENS : aperçu et Agrandir ») |
+| `consignes_claude_code_valeurs_vol_et_tri.md` | appliquée, consignée ici (« VALEURS DU VOL remplies par l'import OFP » et cette section) |
+| `gabarit_feuille_simbrief_REV32.md` | gabarit vierge REV 32, remplacé par `.claude/export/gabarit_feuille_simbrief_REV37.md` |
+
+### Conservés
+
+- Par consigne : `rapport_REV33.md`, `tests/`, `exemples_simbrief/README.md`, `.gitignore`, `.vscode/`.
+- Utilisés : `index.html`, `css/`, `js/`, `img/`, `briefing.md`, `page_A380-800_FMS.md` ; `.nojekyll` (publication GitHub Pages) ; `.gitattributes` (`.md` en LF, sans quoi le dossier n'est plus reconnu) ; `.markdownlint.yaml` et `.cspell-mots.txt` (lus par `.vscode/settings.json`).
+- `.claude/export/briefing_REV37.md` et `gabarit_feuille_simbrief_REV37.md` : la première est une copie octet pour octet de `briefing.md`, gardée sur décision de Milan (21/11/2026, REV courante seule dans `.claude/export/`).
+
+### Conservés avec doute
+
+- `.github/workflows/blank.yml` : le modèle de workflow par défaut de GitHub (`echo Hello, world!` à chaque push). Il ne publie rien et ne teste rien ; la publication passe par GitHub Pages sans lui. À supprimer si aucun usage n'est prévu, ou à remplacer par un workflow qui lance `node tests/ofp_decode.test.js`.
+
+### Hors git, non touchés
+
+`Claude outputs/` (paquets zip de l'autre session) et les fixtures de `exemples_simbrief/` sont ignorés par `.gitignore` : les supprimer serait définitif, sans historique. Laissés en place.
+
+À noter pour la suite : l'autre session dépose l'archive d'une nouvelle REV à la racine (`briefing_prevol_IF_REVnn.md`) ; elle va désormais dans `archives/`.
+
+### Contrôles
+
+| Contrôle | Résultat |
+|---|---|
+| 1 · `node tests/ofp_decode.test.js` | **passé** : 1103 contrôles, 0 échec |
+| 2 · Import N388SB sur la page locale, après le tri | **passé** : résultats identiques au lot 1 (bilan 45 / 1 / 18, saisie manuelle conservée, champs non fournis intacts, rechargement et Nouveau vol), dossier REV 37 chargé, aucune erreur console |
+| 3 · Onglets FMS | **passé** : A380-800 FMS à 79 lignes |
+| 4 · `index.html` | inchangé par ce commit, en `?v=50` |
