@@ -144,6 +144,11 @@ egal(D.diagNavigateur('Mozilla/5.0 (iPad; CPU OS 18_0 like Mac OS X) AppleWebKit
 const version = (lire('js/main.js').match(/const VERSION = '(\d+)'/) || [])[1];
 const jetons = new Set((lire('index.html').match(/\?v=(\d+)/g) || []).map(x=> x.slice(3)));
 ok(jetons.size === 1 && jetons.has(version), 'VERSION de main.js ('+version+') égale au jeton de cache ('+[...jetons].join(',')+')');
+ok(/id="versionTag"/.test(lire('index.html')) && /el\.versionTag\.textContent = 'v'\+VERSION;/.test(lire('js/main.js')),
+   'pastille de version du bandeau écrite depuis VERSION');
+ok(!/class="[^"]*\brev-chip (doc|sheet|vide|ofp)\b/.test(lire('index.html')+lire('js/briefing.js')+lire('js/ofp.js')) &&
+   !/^\.rev\{|^\.rev-chip\.(doc|sheet|vide|ofp)\{/m.test(lire('css/style.css')),
+   'pastilles du bandeau : modificateurs chip-, sans collision avec .sheet ni .rev');
 
 console.log('\n'+passes+' contrôle'+(passes > 1 ? 's' : '')+' passé'+(passes > 1 ? 's' : '')+', '+
             echecs+' échec'+(echecs > 1 ? 's' : ''));

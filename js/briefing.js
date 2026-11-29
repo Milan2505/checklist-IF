@@ -35,10 +35,10 @@ function buildIndex(txt){
    d'oeil evite de voler sur la feuille d'hier. */
 function badgeRev(){
   const out = [];
-  if(state.rev) out.push('<span class="rev-chip doc" title="Dossier de référence">'+esc(state.rev)+'</span>');
+  if(state.rev) out.push('<span class="rev-chip chip-doc" title="Dossier de référence">'+esc(state.rev)+'</span>');
   if(state.sheetRev){
     const cs = (state.sheetCallsign||'').trim();
-    out.push('<span class="rev-chip sheet" title="Feuille du vol">'+
+    out.push('<span class="rev-chip chip-feuille" title="Feuille du vol">'+
              esc(state.sheetRev + (cs ? ' · '+cs : ''))+'</span>');
     /* 34 cases vides ne disent pas si le document n'en porte pas ou si la
        lecture a echoue : on leve l'ambiguite sans crier. Uniquement quand aucun
@@ -52,7 +52,7 @@ function badgeRev(){
                cartouche.resolues+'/'+cartouche.total+' cellules</span>');
     }
   }
-  if(!out.length) out.push('<span class="rev-chip vide">aucun briefing</span>');
+  if(!out.length) out.push('<span class="rev-chip chip-vide">aucun briefing</span>');
   /* l'OFP importe n'est pas un briefing : sa pastille s'ajoute apres (ofp.js) */
   if(state.ofp) out.push(ofpChip());
   return out.join('');

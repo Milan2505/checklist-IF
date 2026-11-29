@@ -687,7 +687,7 @@ function ofpChip(){
   if(!n) return '';
   const m = String(n.depart || '').match(/^\d{4}-(\d{2})-(\d{2})/);
   const jour = m ? m[2]+OFP_MOIS[Number(m[1]) - 1] : '';
-  return '<span class="rev-chip ofp" title="OFP SimBrief importé">'+
+  return '<span class="rev-chip chip-ofp" title="OFP SimBrief importé">'+
     esc('OFP '+(n.callsign || '?')+(jour ? ' · '+jour : ''))+'</span>';
 }
 
@@ -797,7 +797,7 @@ function ofpPaintValeurs(){
       fld.appendChild(b);
     }
     const r = cmp[k].src === 'REV';
-    b.className = 'fld-cmp'+(r ? ' rev' : '');
+    b.className = 'fld-cmp'+(r ? ' cmp-rev' : '');
     b.setAttribute('data-src', cmp[k].src);
     b.textContent = cmp[k].src+' '+ofpAffiche(k, cmp[k].v);
     /* le badge tient sur une ligne (style.css) : la valeur entiere est dans le titre */

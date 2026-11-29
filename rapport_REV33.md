@@ -829,3 +829,17 @@ Consigne du 29/11/2026. Jeton de cache `?v=59`.
 |---|---|
 | Page, Chrome sans fenêtre | Feuille SK2801, ZFW saisi à la main, import simulé de DLH860 : 33 badges « REV x », 1 « OFP x ». Avant (`v58`) : 9, 10, 8 et 11 rangées désalignées à 1920, 1440, 1200 et 900 px, cases de 57 à 93 px. Après : 0 rangée désalignée à ces quatre largeurs (7, 6, 4 et 5 colonnes), bas des libellés, haut et bas des champs identiques dans chaque rangée, toutes les cases à 93 px, aucun libellé au-delà de deux lignes, hauteur inchangée après un clic sur un badge, pas de défilement horizontal, aucune erreur console. Captures à 1440 et 900 px vérifiées |
 | Tests Node | **passé** : `controles` 127, `diagnostic` 47, `ofp_decode` 1141, `registre` 759, 0 échec |
+
+## Bandeau SAISIE VOL : pastilles alignées, version du site
+
+Consigne du 29/11/2026. Jeton de cache `?v=60`.
+
+- Cause du décalage : une collision de classes. La pastille de la feuille portait `rev-chip sheet`, et `.sheet` est aussi la classe des panneaux : elle en prenait la marge basse de 14 px (pastille 7 px plus haut que les autres) et le coin arrondi de 10 px. Les modificateurs des pastilles sont désormais préfixés : `chip-doc`, `chip-feuille`, `chip-ofp`, `chip-vide`, `chip-version`. Même collision trouvée sur le badge « REV x » de la `v56`, dont la classe `rev` était celle du conteneur des pastilles (il passait en `display:flex`) : il devient `cmp-rev`, et le conteneur `hdr-pastilles`.
+- Bandeau en `flex`, `align-items:center`, espacement régulier : 12 px après le titre, 6 px entre pastilles. Toutes les pastilles ont la même boîte (22 px de haut, padding 0 8 px, police mono 11 px).
+- Quatrième pastille, grise et discrète, tout à droite : la version du site, écrite au démarrage depuis la constante `VERSION` de `js/main.js` (« v60 »). Le test `diagnostic` vérifie déjà que `VERSION` égale le jeton de cache : la pastille suit donc chaque incrément.
+- Sous 600 px : le titre et la version sur la première ligne, les pastilles du vol sur la suivante, alignées à gauche (choix pour la pastille de version, que la consigne ne plaçait pas sous 600 px).
+
+| Contrôle | Résultat |
+|---|---|
+| Page, Chrome sans fenêtre | Feuille SK2801 et OFP DLH860 importé. Avant (`v59`), à 1920 px : centres des pastilles à 33,3 / 26,3 / 33,3 px pour un titre à 27,8 px. Après, à 1920 et 900 px : titre et quatre pastilles centrés à 25,0 px, pastilles de 22 px, padding 0 8 px, marge 0, écarts de 6 px, version au bord droit de la zone de contenu. À 500 px : titre et version sur la première ligne, trois pastilles sur la seconde au bord gauche du titre. Badge « REV x » toujours gris, grille de Valeurs du vol toujours alignée (0 rangée désalignée à 1200 px). Pas de défilement horizontal, aucune erreur console. Captures à 1920, 900 et 500 px vérifiées |
+| Tests Node | **passé** : `diagnostic` 49 (pastille de version écrite depuis `VERSION` ; plus de modificateur `doc`, `sheet`, `vide`, `ofp` ni de règle `.rev`), `controles` 127, `ofp_decode` 1141, `registre` 759, 0 échec |

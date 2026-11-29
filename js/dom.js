@@ -8,6 +8,7 @@
 ============================================================ */
 const el = {
   revTag:   document.getElementById('revTag'),
+  versionTag: document.getElementById('versionTag'),   /* « v60 » : VERSION (main.js) */
   toastEl:  document.getElementById('toast'),
   valGrid:  document.getElementById('valGrid'),
   valuesSheet: document.getElementById('valuesSheet'),
