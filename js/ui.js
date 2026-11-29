@@ -3,7 +3,8 @@
    Onglets, nouveau vol, message ephemere.
    Depend de : data/fields.js, state.js, dom.js, render.js,
    values.js (valuesOuvert), fms.js (fmsOuvert),
-   fmsairbus.js (fmsAirbusOuvert), rev.js (revOuvert).
+   fmsairbus.js (fmsAirbusOuvert), rev.js (revOuvert),
+   liens.js (liensOuvert).
 ============================================================ */
 /* ------------------------------------------------------------
    ONGLETS · UN SEUL MECANISME, UN SEUL ONGLET ACTIF
@@ -22,8 +23,8 @@ const ONGLETS = [
   { btn:el.btnFms,    panneau:el.fmsSheet,    ouvert:fmsOuvert },
   { btn:el.btnFmsAirbus, panneau:el.fmsAirbusSheet, ouvert:fmsAirbusOuvert },
   { btn:el.btnRev,    panneau:el.revSheet,    ouvert:revOuvert },
-  /* Liens : panneau statique, rien a faire a l'ouverture */
-  { btn:el.btnLiens,  panneau:el.liensSheet,  ouvert:()=>{} }
+  /* Liens : cartes et apercus construits a la premiere ouverture */
+  { btn:el.btnLiens,  panneau:el.liensSheet,  ouvert:liensOuvert }
 ];
 
 function montrerOnglet(o, on){

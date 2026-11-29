@@ -491,3 +491,42 @@ Mesuré dans Chrome headless, page servie en local (`http://127.0.0.1`) depuis u
 - **Coordonnées dans IF** : tranché le 29/11/2026 sur les captures 49, 50 et 57 du tutoriel (navlog `N0934.4 E12422.7`, saisie `0911N/12434` acceptée, affichée `0911N/1243` avec sa contrainte FL340) : format `ddmmN/dddmm`, sans lettre de longitude est. `OFP_FMT.coord` écrit désormais `4635N/01139` ; une longitude ouest garde `W`, non vérifiée faute d'exemple. Correction hors Claude Code, tests relancés : 784 contrôles, 0 échec.
 - **MAG WIND** : vent du METAR en direction vraie, non converti en magnétique ; une note le rappelle sous chaque section A388.
 - Le Pilot ID ne se change qu'après un refus 400, ou en vidant le stockage du site : pas de bouton dédié.
+
+## Onglet LIENS : aperçu et Agrandir
+
+Consignes `consignes_claude_code_liens_apercu.md`. Ajout d'interface, sans nouvelle REV ; `briefing.md` reste en REV 37 et n'est pas modifié. Parseur, registre et `FIELDS` inchangés.
+
+- Les quatre liens étaient écrits en dur dans `index.html` : ni module JS, ni fichier de données. Les deux sont créés : `js/data/liens.js` (nom, domaine, URL, `apercu`) et `js/liens.js` (rendu). La liste de `index.html` devient un conteneur vide, `liensListe`.
+- Une carte par lien : nom, domaine, **Agrandir**, **Déplier/Replier**. Déplié, un lien `apercu: true` montre un cadre du site (`iframe`, largeur 100 %, hauteur `70vh`, `loading="lazy"`, `referrerpolicy="no-referrer-when-downgrade"`, `allow="clipboard-write; fullscreen"`, sans `sandbox`) et la ligne « Si le site te montre déconnecté ici, utilise Agrandir : la session est bien ouverte dans la fenêtre. » Un lien `apercu: false` montre « Ce site n'autorise pas l'affichage intégré. Ouvre-le dans une fenêtre. » et un Agrandir en ambre.
+- Les cartes se construisent à la première ouverture de l'onglet. Un cadre ne se charge qu'au premier dépliage de sa carte, et reste chargé quand on la replie. Sans état gardé, seul le premier lien (Flightradar24) est déplié. L'état de chaque carte se garde à chaque clic dans `localStorage`, clé `if-checklist-liens-v1`.
+- **Agrandir, écart à la consigne.** La consigne prévoit `window.open(url, '_blank', 'noopener,noreferrer,popup,width=1400,height=900')`, avec repli sur un nouvel onglet si l'appel rend `null`. Or, avec `noopener`, `window.open` rend **toujours** `null` : le repli se serait déclenché à chaque clic et aurait ouvert un onglet en plus de la fenêtre. La page ouvre donc la fenêtre vide (`popup,width=1400,height=900`), coupe son lien vers la page (`opener = null`), puis y charge le site. Si la fenêtre est bloquée, elle ouvre `window.open(url, '_blank', 'noopener')`. Conséquence : le site reçoit l'origine de la page en référent (`https://milan2505.github.io/`), l'adresse complète restant masquée par la règle par défaut du navigateur.
+- Jeton de cache passé à `?v=49` (25 références : `js/data/liens.js` après `js/data/ofp_map.js`, `js/liens.js` après `js/fmsairbus.js`).
+
+### Intégration, site par site
+
+Testé dans Chrome headless le 29/11/2026 : chaque site chargé dans un cadre d'une page servie en local, console lue, capture faite ; puis le même site hors cadre pour comparer.
+
+| Site | Résultat dans un cadre | `apercu` |
+|---|---|---|
+| Flightradar24 | **refusé** : « Refused to display 'https://www.flightradar24.com/' in a frame because it set 'X-Frame-Options' to 'sameorigin' ». L'en-tête n'apparaît pas dans une requête `curl`, seulement dans celle du navigateur | `false` (hypothèse de départ confirmée) |
+| SimBrief Dispatch | **accepté**, aucun refus en console ; le cadre affiche l'écran de chargement de SimBrief et y reste après 60 s. Hors cadre, dans les mêmes conditions, la page de connexion s'affiche (avec le bandeau cookies). Une `DOMException` en console vient d'un accès à `window.parent.location`, que leur script intercepte : ce n'est pas elle qui bloque, la cause reste inconnue | `true` (hypothèse de départ gardée ; aperçu peu utile, à confirmer dans un Chrome connecté) |
+| Waypoint Live | **refusé** : « Framing 'https://waypoint-live.app/' violates the following Content Security Policy directive: "frame-ancestors 'self'" » | `false` (la consigne supposait `true`) |
+| Claude | **refusé** : « Refused to display 'https://claude.ai/' in a frame because it set 'X-Frame-Options' to 'sameorigin' » | `false` (hypothèse de départ confirmée) |
+
+### Contrôles
+
+Mesuré dans Chrome headless sur un export LF de l'index, identique à ce qui est poussé, page servie en local.
+
+| Contrôle | Résultat |
+|---|---|
+| 1 · `node tests/ofp_decode.test.js` | **passé** : 784 contrôles, 0 échec |
+| 2 · Onglet LIENS | **passé** : 4 cartes ; à l'ouverture, Flightradar24 déplié (bloc de refus), les trois autres repliés, aucun cadre chargé. Agrandir sur chaque carte : `window.open('', '_blank', 'popup,width=1400,height=900')`, `opener` à `null`, puis l'URL du site ; fenêtre refusée : repli `window.open(url, '_blank', 'noopener')`. Le headless bloque toute fenêtre ouverte sans geste de l'utilisateur : `window.open` a donc été simulé, l'ouverture réelle ne s'observe pas ici. Dépliage de SimBrief : un cadre créé, attributs conformes, sans `sandbox`, 634 px de haut pour une fenêtre de 905 px (70 %), pleine largeur ; repliage et redépliage sans recréer le cadre. État retrouvé au second lancement du même profil : `{"simbrief":true,"fr24":false,"waypoint":false}` |
+| 3 · Autres onglets | **passé** : Valeurs du vol (64 cases), Charger le briefing (feuille REV 27 lue, 54 valeurs), Importer l'OFP (réponse SimBrief simulée, DLH860 importé), FMS Airbus (39 lignes, 11 bandeaux), A380-800 FMS (méthode chargée, renvoi vers FMS Airbus), Dernière REV (REV 37) ; un seul onglet ouvert à la fois ; aucune erreur console |
+| Rendu | capture à 500 px : cartes lisibles, boutons alignés, aucun débordement (`scrollWidth` égal à `clientWidth`) |
+| LF, tiret long | **passé** : fichiers en LF, aucun tiret long dans les lignes ajoutées |
+
+### Points laissés ouverts
+
+- **SimBrief dans le cadre** : à vérifier dans le Chrome de Milan, connecté. S'il reste sur l'écran de chargement, passer `apercu` à `false` dans `js/data/liens.js` (une valeur).
+- **Session dans le cadre** : même un site qui s'affiche n'y reçoit pas forcément ses cookies de session (règles du navigateur sur les cookies tiers) ; Agrandir reste le chemin principal.
+- **Ouverture réelle de la fenêtre** : vérifiée par simulation seulement ; à confirmer au premier clic sur le site publié.

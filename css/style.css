@@ -198,13 +198,22 @@ header{
 .btn:disabled{opacity:.45;cursor:default}
 
 /* ---------- onglet Liens ---------- */
+/* une carte par site (js/liens.js) : nom et domaine, Agrandir, Deplier ;
+   dessous, le cadre du site ou le renvoi vers Agrandir */
 .liens{list-style:none;margin:0;padding:0 14px 14px;display:grid;gap:8px}
-.liens a{display:flex;flex-direction:column;gap:2px;padding:11px 13px;min-height:44px;
-  border:1px solid var(--line);border-radius:var(--r);color:var(--txt);text-decoration:none}
-.liens a:hover{border-color:#2d4351}
-.liens a:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
-.liens b{font-family:var(--display);font-size:15px;letter-spacing:.06em;font-weight:600;color:var(--cyan)}
-.liens span{font-family:var(--mono);font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+.lien{border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.lien.ouvert{border-color:#2d4351}
+.lien-tete{display:flex;align-items:center;gap:8px;padding:9px 10px 9px 13px;flex-wrap:wrap}
+.lien-nom{display:flex;flex-direction:column;gap:2px;flex:1 1 160px;min-width:0}
+.lien-nom b{font-family:var(--display);font-size:15px;letter-spacing:.06em;font-weight:600;color:var(--cyan)}
+.lien-nom span{font-family:var(--mono);font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+.lien-corps{border-top:1px solid var(--line)}
+.lien-cadre{display:block;width:100%;height:70vh;min-height:70vh;border:0;background:var(--panel-2)}
+.lien-note{margin:0;padding:8px 13px 10px;font-size:12px;color:var(--muted)}
+.lien-refus{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;padding:14px 13px}
+.lien-refus p{margin:0;flex:1 1 220px;font-size:13.5px;color:var(--txt)}
+/* Agrandir mis en avant quand le site refuse l'affichage integre */
+.btn.lien-vif{border-color:var(--amber);color:var(--amber)}
 .toast{
   position:fixed;left:50%;transform:translateX(-50%);bottom:78px;z-index:70;
   background:var(--panel-2);border:1px solid var(--line);color:var(--txt);

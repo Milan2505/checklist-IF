@@ -31,9 +31,10 @@ const el = {
   revCopy:  document.getElementById('revCopy'),
   revDl:    document.getElementById('revDl'),
   revBody:  document.getElementById('revBody'),
-  /* onglet Liens : statique, rien a charger */
+  /* onglet Liens (liens.js) : cartes construites a la premiere ouverture */
   btnLiens:  document.getElementById('btnLiens'),
   liensSheet:document.getElementById('liensSheet'),
+  liensListe:document.getElementById('liensListe'),
   btnLoad:  document.getElementById('btnLoad'),
   btnOfp:   document.getElementById('btnOfp'),   /* Importer l'OFP (ofp.js) */
   btnReset: document.getElementById('btnReset'),
