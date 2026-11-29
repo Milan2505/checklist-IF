@@ -79,6 +79,20 @@ function ofpPiste(bloc, planRwy){
   return null;
 }
 function ofpVrai(x){ return x === true || ofpNum(x) === 1; }
+/* duree en minutes : « HH:MM:SS » en json=v2, secondes ailleurs */
+function ofpMinutes(x){
+  if(typeof x === 'string'){
+    const m = x.trim().match(/^(\d+):(\d{2})(?::(\d{2}))?$/);
+    if(m) return Number(m[1]) * 60 + Number(m[2]) + Math.round(Number(m[3] || 0) / 60);
+  }
+  const s = ofpNum(x);
+  return s === null ? null : Math.round(s / 60);
+}
+/* Mach au format du registre : « .78 » (« 78 », « .78 », « 0.78 », « M78 ») */
+function ofpMach(x){
+  const m = String(x == null ? '' : x).trim().match(/^(?:M|0)?\.?(\d{2})$/i);
+  return m ? '.'+m[1] : null;
+}
 
 /* ------------------------------------------------------------
    NORMALISATION : un objet plat de valeurs typees, sans le Pilot ID ni
@@ -140,8 +154,16 @@ function ofpNormaliser(j){
     m: {
       zfw:kg(we.est_zfw), ramp:kg(fu.plan_ramp), taxi:kg(fu.taxi), trip:kg(fu.enroute_burn),
       cont:kg(fu.contingency), altn:kg(fu.alternate_burn), reserve:kg(fu.reserve),
-      extra:kg(fu.extra), tow:kg(we.est_tow), ldw:kg(we.est_ldw)
+      extra:kg(fu.extra), tow:kg(we.est_tow), ldw:kg(we.est_ldw),
+      cargo:kg(we.cargo), payload:kg(we.payload)
     },
+    /* panneau Valeurs du vol (data/ofp_valeurs_map.js) */
+    airline: ofpTxt(g.icao_airline), flightNumber: ofpTxt(g.flight_number),
+    reg: ofpTxt(ac.reg), fin: ofpTxt(ac.fin), selcal: ofpTxt(ac.selcal),
+    taxiOut: ofpMinutes(ti.taxi_out), taxiIn: ofpMinutes(ti.taxi_in), blockMin: ofpMinutes(ti.sched_block),
+    altnDist: al ? ofpNum(al.gc_distance) : null, altnCap: al ? ofpNum(al.track_mag) : null,
+    climbProfile: ofpTxt(g.climb_profile), descentProfile: ofpTxt(g.descent_profile),
+    cruiseMach: ofpTxt(g.cruise_mach),
     pax: ofpNum(we.pax_count),
     rwyDep: ofpTxt(or.plan_rwy),
     rwyArr: ofpTxt(de.plan_rwy) || (lnd && lnd.conditions ? ofpTxt(lnd.conditions.planned_runway) : null),
@@ -150,7 +172,8 @@ function ofpNormaliser(j){
     to: rTo ? {
       v1:ofpNum(rTo.speeds_v1), vr:ofpNum(rTo.speeds_vr), v2:ofpNum(rTo.speeds_v2),
       flap:ofpTxt(rTo.flap_setting), thrust:ofpTxt(rTo.thrust_setting),
-      flex:ofpNum(rTo.flex_temperature), bleed:ofpBrut(rTo.bleed_setting), anti:ofpBrut(rTo.anti_ice_setting)
+      flex:ofpNum(rTo.flex_temperature), bleed:ofpBrut(rTo.bleed_setting), anti:ofpBrut(rTo.anti_ice_setting),
+      crs:ofpNum(rTo.magnetic_course)
     } : null,
     ldgCond: lnd ? {
       flap: lnd.conditions ? ofpBrut(lnd.conditions.flap_setting) : null,
@@ -340,7 +363,89 @@ function ofpDerive(n){
   d.pointsDct = r ? (r.dct.length ? r.dct.join(' ') : 'vide') : null;
   const w = ofpMetar(n.metar);
   d.metarWind = w.wind; d.metarOat = w.oat; d.metarQnh = w.qnh;
+
+  /* ---- panneau Valeurs du vol : formats du parseur (registre.js) ---- */
+  const kgInt = x=> x === null || x === undefined ? null : String(Math.round(x));
+  const minDiv = m.altn === null || m.altn === undefined || m.reserve === null || m.reserve === undefined
+    ? null : m.altn + m.reserve;
+  d.kg = {
+    cargo:kgInt(m.cargo), payload:kgInt(m.payload), zfw:kgInt(m.zfw), extra:kgInt(m.extra),
+    ramp:kgInt(m.ramp), trip:kgInt(m.trip), tow:kgInt(m.tow), ldw:kgInt(m.ldw),
+    minDiv:kgInt(minDiv),
+    /* §3 du dossier : BINGO = MIN DIV + 5 %, arrondi au kg superieur */
+    bingo: minDiv === null ? null : String(Math.ceil(minDiv * 1.05 - 1e-9))
+  };
+  d.airline = n.airline || null;
+  d.fltnum = n.flightNumber && /^\d{1,5}$/.test(n.flightNumber) ? String(Number(n.flightNumber)) : null;
+  d.trajet = n.orig && n.dest ? n.orig+' → '+n.dest : null;
+  const hm = String(n.depart || '').match(/T(\d{2}):(\d{2})/);
+  d.eobt = hm ? hm[1]+hm[2] : null;
+  d.immat = n.reg || null; d.fin = n.fin || null; d.selcal = n.selcal || null;
+  d.airac = n.airac || null;
+  d.taxiTime = n.taxiOut === null || n.taxiOut === undefined || n.taxiIn === null || n.taxiIn === undefined
+    ? null : n.taxiOut+' / '+n.taxiIn;
+  d.blockTime = n.blockMin === null || n.blockMin === undefined
+    ? null : Math.floor(n.blockMin / 60)+':'+String(n.blockMin % 60).padStart(2,'0');
+  d.flNum = n.initAlt == null ? null : String(Math.round(n.initAlt / 100));   /* 35000 ft -> 350 */
+  d.rte = n.route || null;
+  d.capDep = to && to.crs !== null && to.crs !== undefined ? F.cap(to.crs) : null;
+  d.altnCap = n.altnCap === null || n.altnCap === undefined ? null : F.cap(n.altnCap);
+  d.altnDist = n.altnDist === null || n.altnDist === undefined ? null : F.entier(n.altnDist);
+  d.ilsFreq = ld && ld.ils ? ld.ils : null;                /* pas d'ILS : case laissee */
+  const cp = String(n.climbProfile || '').split('/'), dp = String(n.descentProfile || '').split('/');
+  const vit = x=> /^\d{3}$/.test(String(x || '').trim()) ? String(Number(x)) : null;
+  d.clbBas = cp.length === 3 ? vit(cp[0]) : null;
+  d.clbIas = cp.length === 3 ? vit(cp[1]) : null;
+  d.clbMach = cp.length === 3 ? ofpMach(cp[2]) : null;
+  d.crzMach = ofpMach(n.cruiseMach);
+  d.desMach = dp.length === 3 ? ofpMach(dp[0]) : null;
+  d.desIas = dp.length === 3 ? vit(dp[1]) : null;
+  d.pilotId = null;                                        /* pose par ofpAdopter, jamais garde */
   return d;
+}
+
+/* ------------------------------------------------------------
+   PANNEAU VALEURS DU VOL : quelles cases l'OFP remplit
+   Fonctions pures, testees sous Node. Une case :
+   - vide, reprise de la feuille ou d'un OFP precedent : remplie ;
+   - saisie a la main (ni feuille, ni OFP) : conservee ;
+   - non fournie par cet OFP : jamais touchee, sauf le reste d'un OFP
+     precedent, qui serait la valeur d'un autre vol : effacee.
+------------------------------------------------------------ */
+function ofpValeurs(d){
+  const out = {};
+  ofpMaps().valeurs.forEach(e=>{
+    const v = e.v(d);
+    const s = v === null || v === undefined ? '' : String(v).trim();
+    out[e.champ] = s ? s : null;
+  });
+  return out;
+}
+/* etat : { values, auto, ofpVals } ; cles : toutes les cles du panneau */
+function ofpFusionValeurs(etat, vals, cles){
+  const values = Object.assign({}, etat.values), auto = Object.assign({}, etat.auto),
+        ofpVals = Object.assign({}, etat.ofpVals);
+  const bilan = { remplis:[], conserves:[], nonFournis:[], effaces:[] };
+  cles.forEach(k=>{
+    const v = vals[k] === undefined ? null : vals[k];
+    const actuel = String(values[k] == null ? '' : values[k]).trim();
+    const manuel = !!actuel && !auto[k] && !ofpVals[k];
+    if(v === null){
+      if(ofpVals[k]){ delete values[k]; delete ofpVals[k]; bilan.effaces.push(k); }
+      bilan.nonFournis.push(k);
+      return;
+    }
+    if(manuel){ bilan.conserves.push(k); return; }
+    values[k] = v; delete auto[k]; ofpVals[k] = 1;
+    bilan.remplis.push(k);
+  });
+  return { values:values, auto:auto, ofpVals:ofpVals, bilan:bilan };
+}
+function ofpBilanTexte(b){
+  const p = (n, s, pl)=> n+' '+(n > 1 ? pl : s);
+  return 'VALEURS DU VOL : '+p(b.remplis.length, 'champ rempli', 'champs remplis')+' par l\'OFP, '+
+    p(b.conserves.length, 'conservé', 'conservés')+' (saisie manuelle), '+
+    p(b.nonFournis.length, 'non fourni', 'non fournis')+' par SimBrief';
 }
 
 /* ============================================================
@@ -348,9 +453,9 @@ function ofpDerive(n){
 ============================================================ */
 function ofpMaps(){
   if(typeof OFP_MAP_A320 !== 'undefined')
-    return { A320:OFP_MAP_A320, A388:OFP_MAP_A388, familles:OFP_TYPES_A320 };
-  const M = require('./data/ofp_map.js');
-  return { A320:M.OFP_MAP_A320, A388:M.OFP_MAP_A388, familles:M.OFP_TYPES_A320 };
+    return { A320:OFP_MAP_A320, A388:OFP_MAP_A388, familles:OFP_TYPES_A320, valeurs:OFP_VALEURS_MAP };
+  const M = require('./data/ofp_map.js'), V = require('./data/ofp_valeurs_map.js');
+  return { A320:M.OFP_MAP_A320, A388:M.OFP_MAP_A388, familles:M.OFP_TYPES_A320, valeurs:V.OFP_VALEURS_MAP };
 }
 /* table d'apres aircraft.icaocode ; autre type : null */
 function ofpTable(type){
@@ -442,7 +547,8 @@ function ofpNomFichier(n){
 
 if(typeof module !== 'undefined' && module.exports){
   module.exports = { ofpNum, ofpFixes, ofpAltn, ofpNormaliser, ofpValide, ofpDerive, ofpRoute, ofpMetar,
-                     ofpTable, ofpLignes, ofpCellule, ofpCle, ofpSection, ofpNomFichier, OFP_FMT, OFP_VERSION };
+                     ofpTable, ofpLignes, ofpCellule, ofpCle, ofpSection, ofpNomFichier, OFP_FMT, OFP_VERSION,
+                     ofpMinutes, ofpMach, ofpValeurs, ofpFusionValeurs, ofpBilanTexte };
 }
 
 /* ============================================================
@@ -465,11 +571,46 @@ function ofpAdopter(j){
   if(!n){ toast('JSON non reconnu : pas un OFP SimBrief'); return false; }
   state.ofp = n;
   ofpDirty = true;
+  /* le Pilot ID ne vit que le temps du remplissage : state.ofp ne le garde pas */
+  const d = ofpDerive(n);
+  const id = ofpTxt(j.params && j.params.user_id) || ofpTxt(j.fetch && j.fetch.userid);
+  d.pilotId = id && /^\d+$/.test(id) ? id : null;
+  ofpRemplirValeurs(d);
   save();
   paintBadge();
   paintFms();
   toast('OFP '+(n.callsign || '')+' importé');
   return true;
+}
+
+/* ------------------------------------------------------------
+   VALEURS DU VOL : meme chemin qu'une saisie, pour que la sauvegarde
+   locale reste coherente. state.ofpVals marque les cases venues de
+   l'OFP : badge OFP, retire des que la case est modifiee (values.js).
+   Une case OFP n'est pas une reprise de la feuille : fillFrom la
+   traite comme une saisie et ne l'ecrase pas.
+------------------------------------------------------------ */
+function ofpRemplirValeurs(d){
+  const r = ofpFusionValeurs({ values:state.values, auto:state.auto, ofpVals:state.ofpVals || {} },
+                             ofpValeurs(d), FIELDS.map(f=> f[0]));
+  state.values = r.values; state.auto = r.auto; state.ofpVals = r.ofpVals;
+  r.bilan.remplis.concat(r.bilan.effaces).forEach(k=>{
+    const inp = document.getElementById('f-'+k);
+    if(!inp) return;
+    const v = state.values[k] || '';
+    inp.value = v;
+    const c = inp.parentElement.classList;
+    c.remove('auto', 'unresolved');
+    c.toggle('nil', estNil(v));
+    c.toggle('ofp', !!state.ofpVals[k]);
+    if(state.ofpVals[k]) inp.title = 'Valeur importée de l\'OFP SimBrief';
+    else inp.removeAttribute('title');
+  });
+  refreshValues();
+  paintUnresolved();
+  el.ofpBilan.textContent = ofpBilanTexte(r.bilan);
+  el.ofpBilan.hidden = false;
+  return r.bilan;
 }
 
 /* fichier .json passe par Charger le briefing (briefing.js) */

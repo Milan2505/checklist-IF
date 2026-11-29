@@ -530,3 +530,48 @@ Mesuré dans Chrome headless sur un export LF de l'index, identique à ce qui es
 - **SimBrief dans le cadre** : à vérifier dans le Chrome de Milan, connecté. S'il reste sur l'écran de chargement, passer `apercu` à `false` dans `js/data/liens.js` (une valeur).
 - **Session dans le cadre** : même un site qui s'affiche n'y reçoit pas forcément ses cookies de session (règles du navigateur sur les cookies tiers) ; Agrandir reste le chemin principal.
 - **Ouverture réelle de la fenêtre** : vérifiée par simulation seulement ; à confirmer au premier clic sur le site publié.
+
+## VALEURS DU VOL remplies par l'import OFP
+
+Consignes `consignes_claude_code_valeurs_vol_et_tri.md`, lot 1 et lot 3. Ajout d'interface, sans nouvelle REV ; `briefing.md` reste en REV 37 et n'est pas modifié. Parseur, registre et `FIELDS` inchangés.
+
+- L'import d'un OFP (bouton ou fichier `.json`) remplit aussi les cases du panneau Valeurs du vol. Table `js/data/ofp_valeurs_map.js` : 49 entrées `{ champ, v, src }`, chemin JSON vérifié sur les deux fixtures. Calcul pur dans `js/ofp.js` (`ofpValeurs`, `ofpFusionValeurs`), appliqué par `ofpRemplirValeurs` juste après l'adoption de l'OFP.
+- Une case vide est remplie. Une case saisie à la main est conservée. Une case venue d'un OFP précédent est remplacée. Une case que SimBrief ne fournit pas n'est jamais touchée.
+- Une case reprise de la feuille (marquée ⇠) n'est pas une saisie : l'OFP la remplace. Le bilan de la consigne n'a que trois catégories, et l'OFP est la donnée du temps 2.
+- Une valeur d'un OFP précédent que le nouvel OFP ne fournit plus est effacée : sinon elle resterait, marquée OFP, avec la valeur d'un autre vol. Elle compte parmi les non fournis.
+- Les cases remplies portent un badge `OFP` (style du badge « identité » des blocs aéroport). Le badge disparaît dès que la case est modifiée, et la case devient une saisie. Les marques sont gardées avec les valeurs (`state.ofpVals`, clé `if-checklist-v1`) et survivent au rechargement.
+- Une feuille chargée ou relue après l'import n'écrase pas une case OFP : `fillFrom` la traite comme une saisie. Nouveau vol efface valeurs, marques et bilan.
+- Ligne de bilan sous la barre de boutons, par exemple « VALEURS DU VOL : 45 champs remplis par l'OFP, 1 conservé (saisie manuelle), 18 non fournis par SimBrief ». Les trois nombres couvrent les 64 cases. La ligne vaut pour l'import qui vient d'avoir lieu : elle n'est pas gardée au rechargement.
+- Le Pilot ID est lu dans `params.user_id` au moment de l'import, et n'entre pas dans l'objet OFP stocké.
+- Formats : ceux que le parseur donne à la même case. Le test repasse chaque valeur dans `validate()` du registre et vérifie qu'elle en sort inchangée : masses en kg entiers, caps sur trois chiffres, Mach `.78`, niveau `350`.
+- Jeton de cache passé à `?v=50` (26 références : `js/data/ofp_valeurs_map.js` après `js/data/ofp_map.js`).
+
+### Consigne et JSON ou dossier en désaccord
+
+| Case | Consigne | Retenu |
+|---|---|---|
+| BINGO | `fuel.min_takeoff` (5295 pour DLH860) | MIN DIV + 5 %, arrondi au kg supérieur (§3 du dossier) : 1987 et 13249 |
+| MIN DIV | `fuel.alternate` + `fuel.reserve` | `fuel.alternate` n'existe pas : `fuel.alternate_burn` + `fuel.reserve`, 1892 et 12618 |
+| Distance dégagement | `alternate[0].distance` (route, 119) | `alternate[0].gc_distance`, orthodromie depuis l'arrivée (§A.4) : 88 et 217 |
+| Cap dégagement | `alternate[0].avg_track_true` | absent du JSON : `alternate[0].track_mag`, 258 et 000 |
+| Altitude initiale | `general.initial_altitude` | non remplie : le §A.4 la définit comme la première altitude de la SID, absente de l'OFP. `initial_altitude` est le niveau de croisière (35000), déjà dans la case « Altitude (Pieds) », clé `fl` ; le dossier interdit de confondre les deux |
+| Altitude (Pieds), clé `fl` | pieds entiers | `350`, la forme que le registre donne à cette case (35000 ft devient 350) |
+| EOBT, taxi, bloc | epoch et secondes | le JSON v2 donne `2026-11-29T11:20:00Z` et `00:20:00` : HHMM `1120`, `20 / 8`, `1:40` |
+| Facteur carburant | chercher dans `general`, `fuel`, `params` | absent des trois ; `aircraft.fuelfactor` vaut `1`, sans format `P00` vérifiable : non rempli |
+| Code Mode-S | `aircraft.icao_hex` | absent du JSON : non rempli. SELCAL vide dans les deux fixtures : non rempli |
+| Cap arrivée | `tlr.landing.runway[].magnetic_course` | aucune case Cap arrivée dans `FIELDS` : non rempli |
+| Équipement OACI, Transpondeur, PBN | `aircraft.equip`, `atc.pbn`, seulement si vides | pas des cases de `FIELDS` : chaînes invariantes écrites en dur (§0.2 bis), jamais vides, donc non touchées |
+| Numéro du vol, Compagnie (N388SB) | `general.flight_number`, `general.icao_airline` | `N388SB` n'est pas un numéro, et la compagnie est vide : non remplis |
+
+### Lot 3 · SimBrief dans le cadre de l'onglet LIENS
+
+Rejoué dans une fenêtre Chrome (non headless), profil vierge, piloté par le protocole DevTools, capture après 45 s : le cadre de `dispatch.simbrief.com/home` passe l'écran de chargement et affiche la page de connexion de SimBrief, bandeau cookies compris. Le blocage relevé à la livraison de l'onglet venait du mode headless. `apercu` reste à `true` ; le commentaire de `js/data/liens.js` est corrigé. Avec un profil connecté, la session peut rester absente du cadre (cookies tiers) : Agrandir la retrouve.
+
+### Contrôles
+
+| Contrôle | Résultat |
+|---|---|
+| 1 · `node tests/ofp_decode.test.js` | **passé** : 1103 contrôles, 0 échec. Ajouts : 54 valeurs attendues pour DLH860 et 47 pour N388SB, valeurs non fournies comprises ; chaque valeur validée par le parseur et inchangée ; règles de remplissage (saisie conservée, reprise de la feuille remplacée, OFP précédent remplacé ou effacé, champ non fourni intact, bilan sur 64 cases, second import identique) |
+| 2 · Import N388SB sur la page locale | **passé** : feuille REV 27 chargée, deux saisies à la main (ZFW, DA), puis import par le bouton (réponse SimBrief simulée). Bilan « 45 champs remplis par l'OFP, 1 conservé (saisie manuelle), 18 non fournis par SimBrief » ; 45 badges ; ZFW `330000` conservé sans badge ; passagers de la feuille (158) remplacés par 392 avec badge ; porte `T2`, masse à vide IF, autobrake, compagnie et numéro de vol de la feuille intacts ; V1 corrigée à la main : badge retiré. Rechargement : 44 badges, valeurs et marques identiques, feuille relue sans rien écraser. Nouveau vol : tout effacé, bilan caché. Aucune erreur console |
+| 3 · Onglets FMS | **passé** : A380-800 FMS à 79 lignes avant et après rechargement ; FMS Airbus renvoie vers l'onglet A380 pour un OFP A388 |
+| 4 · `?v=50`, LF, tiret long | **passé** |

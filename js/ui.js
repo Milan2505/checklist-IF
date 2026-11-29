@@ -52,11 +52,12 @@ el.btnReset.addEventListener('click', ()=>{
   if(!confirm('Nouveau vol : les valeurs du vol et l\'OFP importé s\'effacent. Le briefing chargé reste.')) return;
   state.values = {}; state.auto = {};
   /* l'OFP part avec les valeurs ; le Pilot ID memorise reste (ofp.js) */
-  state.ofp = null; ofpDirty = true;
+  state.ofp = null; ofpDirty = true; state.ofpVals = {};
+  el.ofpBilan.hidden = true; el.ofpBilan.textContent = '';
   paintBadge();
   FIELDS.forEach(([k])=>{
     const i = document.getElementById('f-'+k);
-    if(i){ i.value = ''; i.removeAttribute('title'); i.parentElement.classList.remove('auto','nil'); }
+    if(i){ i.value = ''; i.removeAttribute('title'); i.parentElement.classList.remove('auto','nil','ofp'); }
   });
   refreshValues();
   save();

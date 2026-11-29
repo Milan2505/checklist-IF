@@ -4,8 +4,9 @@
    apercu : le site accepte-t-il d'etre affiche dans un cadre de la page ?
    Mesure dans Chrome le 29/11/2026, voir rapport_REV33.md :
      Flightradar24     refuse  (X-Frame-Options: sameorigin)
-     SimBrief Dispatch accepte (aucun refus ; reste sur son ecran de
-                       chargement dans le cadre, pas hors cadre)
+     SimBrief Dispatch accepte (aucun refus ; dans une fenetre Chrome,
+                       le cadre atteint la page de connexion ; seul le
+                       mode headless restait sur l'ecran de chargement)
      Waypoint Live     refuse  (CSP frame-ancestors 'self')
      Claude            refuse  (X-Frame-Options: sameorigin)
    Un refus ne se contourne pas (ni proxy, ni service tiers) : la carte

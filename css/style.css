@@ -109,6 +109,12 @@ header{
 .fld.unresolved input{border-color:#6a3a12;background:#1a1005}
 .fld.unresolved label{color:var(--amber)}
 .fld.unresolved label::after{content:" ⚠ non résolu";color:var(--amber);letter-spacing:0}
+/* valeur importee de l'OFP SimBrief (js/ofp.js) : petit badge du style
+   « identite » des blocs aeroport, retire des que la case est modifiee */
+.fld.ofp label::after{content:"OFP";margin-left:6px;font-size:9px;letter-spacing:.09em;color:var(--cyan);
+  border:1px solid #24414e;border-radius:20px;padding:0 6px;vertical-align:1px}
+/* bilan du dernier import OFP, sous la barre de boutons */
+.ofp-bilan{margin:-4px 0 12px;font-family:var(--mono);font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
 .hint{padding:0 12px 12px;font-size:12px;color:var(--muted)}
 /* bandeau d'anomalie du cartouche */
 .alert{border:1px solid #6a4212;background:#241605;color:#f0d0a4;border-radius:var(--r);

@@ -37,6 +37,7 @@ const el = {
   liensListe:document.getElementById('liensListe'),
   btnLoad:  document.getElementById('btnLoad'),
   btnOfp:   document.getElementById('btnOfp'),   /* Importer l'OFP (ofp.js) */
+  ofpBilan: document.getElementById('ofpBilan'), /* bilan du remplissage de Valeurs du vol */
   btnReset: document.getElementById('btnReset'),
   file:     document.getElementById('file'),
   /* blocs aeroport et panneau d'identite (ports.js) */

@@ -272,6 +272,97 @@ Object.keys(parIndicatif).forEach(k=>{
   egal(OFP.ofpNomFichier(n), 'saisie_fms_'+n.callsign+'_'+n.orig+'-'+n.dest+'.md', k+' · nom du fichier');
 });
 
+/* ------------------------------------------------------------
+   6 · PANNEAU VALEURS DU VOL REMPLI PAR L'OFP
+   Valeurs attendues relevees dans le JSON et le LIDO du meme vol ;
+   chaque valeur repasse par validate() du parseur (registre.js) et doit
+   en sortir inchangee : meme format qu'une case lue dans une feuille.
+------------------------------------------------------------ */
+const parseur = { console:{ error:()=>{}, log:()=>{}, warn:()=>{} } };
+vm.createContext(parseur);
+vm.runInContext(['js/data/fields.js', 'js/parser/registre.js', 'js/parser/labels.js', 'js/parser/validate.js']
+  .map(lire).join('\n;\n')+'\n;this.FIELDS = FIELDS; this.REGISTRE = REGISTRE;', parseur);
+const CLES = parseur.FIELDS.map(f=> f[0]);
+const MAPV = require(path.join(RACINE, 'js/data/ofp_valeurs_map.js')).OFP_VALEURS_MAP;
+ok(MAPV.every(e=> CLES.indexOf(e.champ) >= 0), 'valeurs : toute entrée de la table est une clé de FIELDS');
+ok(new Set(MAPV.map(e=> e.champ)).size === MAPV.length, 'valeurs : une seule entrée par clé');
+['portedep','portearr','autobrkdep','autobrkarr','da','inbound','inbwpt','oew','clbinit','applisse','vfaf','vplancher','altinit']
+  .forEach(k=> ok(!MAPV.some(e=> e.champ === k), 'valeurs : '+k+' n\'est jamais rempli par l\'OFP'));
+
+function valeursDe(f){
+  const { n, j } = parIndicatif[f];
+  const d = OFP.ofpDerive(n);
+  d.pilotId = j.params.user_id;
+  return OFP.ofpValeurs(d);
+}
+const ATTENDU_V = {
+  DLH860: { airline:'DLH', fltnum:'860', route:'EDDM → LFMN', eobt:'1120', type:'A20N', callsign:'DLH860',
+    immat:'N251SB', finnum:'251', selcal:null, modes:null, fuelfactor:null, airac:'2611', taxitime:'20 / 8', blocktime:'1:40',
+    fl:'350', pax:'166', fret:'4141', payload:'17318', zfw:'61657', extra:'0', pilotid:'1312837',
+    rte:'TURB7Q TURBU Y107 TOBSO DCT BAKOR DCT ATPED DCT LUSIL DCT EVANO DCT ENOBA Z185 BORDI BORD8R',
+    piste:'08L', capdep:'080', arrpiste:'22R', degag:'LFML', degcap:'258', degdist:'88',
+    v1:'162', vr:'162', v2:'163', flex:'67', volets:'1', altinit:null, thrred:'3000', accel:'4500', trans:'5000',
+    ils:null, vref:'135', vapp:'140', bloc:'5525', bingo:'1987', mindiv:'1892', trip:'2858', tow:'66952', lw:'64094',
+    clbbas:'250', clbias:'300', clbmach:'.78', crzmach:'.79', desmach:'.78', desias:'300', portedep:null, oew:null },
+  N388SB: { airline:null, fltnum:null, route:'LFPG → DXXX', eobt:'1150', type:'A388', callsign:'N388SB',
+    immat:'N388SB', finnum:'388', airac:'2611', taxitime:'20 / 8', blocktime:'6:00', fl:'370',
+    pax:'392', fret:'9779', payload:'40895', zfw:'325895', extra:'0', pilotid:'1312837',
+    piste:'27L', capdep:'264', arrpiste:'22', degag:'DXNG', degcap:'000', degdist:'217',
+    v1:'137', vr:'155', v2:'158', flex:'71', volets:'1', thrred:'1900', accel:'3400', trans:'5000',
+    ils:'110.10', vref:'127', vapp:'132', bloc:'82881', bingo:'13249', mindiv:'12618', trip:'65967',
+    tow:'407778', lw:'341811', clbbas:'250', clbias:'320', clbmach:'.84', crzmach:'.84', desmach:'.85', desias:'300' }
+};
+Object.keys(ATTENDU_V).forEach(k=>{
+  if(!parIndicatif[k]) return;
+  console.log('· '+k+' : panneau Valeurs du vol');
+  const v = valeursDe(k);
+  const att = ATTENDU_V[k];
+  ok(Object.keys(att).length >= 20, k+' · au moins 20 champs attendus');
+  Object.keys(att).forEach(c=> egal(v[c] === undefined ? null : v[c], att[c], k+' · valeur '+c));
+  /* meme format qu'une case lue dans une feuille */
+  Object.keys(v).forEach(c=>{
+    if(v[c] === null || c === 'route') return;              /* route : rebatie par le parseur depuis _dep/_arr */
+    const e = parseur.REGISTRE.find(x=> x.key === c);
+    if(!e){ ok(false, k+' · '+c+' absent du registre'); return; }
+    const r = parseur.validate(e, v[c]);
+    ok(r.ok, k+' · '+c+' refusé par le parseur : '+(r.reason || ''));
+    if(r.ok) egal(String(e.xf ? e.xf(Number(r.value)) : r.value), v[c], k+' · '+c+' inchangé par le parseur');
+  });
+});
+
+/* regles de remplissage, sur DLH860 */
+if(parIndicatif.DLH860){
+  console.log('· règles de remplissage (DLH860)');
+  const v = valeursDe('DLH860');
+  const avant = {
+    values:{ zfw:'60000', pax:'150', portedep:'B12', degag:'LFKJ', selcal:'ABCD', v1:'150', immat:'OLD1' },
+    auto:{ pax:1, portedep:1 },                 /* pax et porte : reprises de la feuille */
+    ofpVals:{ v1:1, selcal:1 }                  /* v1 et selcal : import OFP precedent */
+  };
+  const r = OFP.ofpFusionValeurs(avant, v, CLES);
+  egal(r.values.zfw, '60000', 'saisie manuelle conservée (zfw)');
+  egal(r.values.degag, 'LFKJ', 'saisie manuelle conservée (dégagement)');
+  egal(r.values.immat, 'OLD1', 'saisie manuelle conservée (inscription)');
+  ok(!r.ofpVals.zfw && !r.ofpVals.degag, 'saisie manuelle conservée : pas de badge OFP');
+  egal(r.values.pax, '166', 'reprise de la feuille remplacée par l\'OFP');
+  ok(!r.auto.pax && r.ofpVals.pax === 1, 'reprise de la feuille : devient OFP');
+  egal(r.values.v1, '162', 'valeur d\'un OFP précédent remplacée');
+  egal(r.values.selcal, undefined, 'valeur d\'un OFP précédent que cet OFP ne fournit plus : effacée');
+  egal(r.values.portedep, 'B12', 'champ non fourni par SimBrief : intact');
+  ok(r.auto.portedep === 1, 'champ non fourni par SimBrief : marque de la feuille intacte');
+  egal(r.values.fl, '350', 'case vide remplie');
+  ok(r.bilan.conserves.join(' ') === 'immat zfw degag', 'bilan : conservés '+r.bilan.conserves.join(' '));
+  egal(r.bilan.remplis.length + r.bilan.conserves.length + r.bilan.nonFournis.length, CLES.length, 'bilan : chaque case comptée une fois');
+  ok(avant.values.zfw === '60000' && avant.values.pax === '150' && avant.ofpVals.selcal === 1, 'fusion sans effet sur l\'état reçu');
+  egal(OFP.ofpBilanTexte(r.bilan), 'VALEURS DU VOL : 44 champs remplis par l\'OFP, 3 conservés (saisie manuelle), 17 non fournis par SimBrief',
+       'ligne de bilan');
+  const deux = OFP.ofpFusionValeurs(r, v, CLES);
+  egal(deux.bilan.remplis.length, r.bilan.remplis.length, 'second import du même OFP : mêmes cases remplies');
+  egal(OFP.ofpMinutes('01:40:00'), 100, 'durée HH:MM:SS en minutes');
+  egal(OFP.ofpMinutes('1200'), 20, 'durée en secondes en minutes');
+  egal(OFP.ofpMach('0.78'), '.78', 'Mach 0.78');
+}
+
 console.log('\n'+passes+' contrôle'+(passes > 1 ? 's' : '')+' passé'+(passes > 1 ? 's' : '')+', '+
             echecs+' échec'+(echecs > 1 ? 's' : ''));
 process.exit(echecs ? 1 : 0);

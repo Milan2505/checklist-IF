@@ -35,7 +35,10 @@ function buildValues(){
     const inp = d.querySelector('input');
     inp.value = state.values[k] || '';
     d.classList.toggle('nil', estNil(inp.value));   /* NIL : rempli, mais pas relevé */
-    if(state.auto[k]){                     /* reprise du briefing, non confirmee */
+    if(state.ofpVals[k]){                  /* importee de l'OFP (ofp.js) : badge OFP */
+      d.classList.add('ofp');
+      inp.title = 'Valeur importée de l\x27OFP SimBrief';
+    }else if(state.auto[k]){               /* reprise du briefing, non confirmee */
       d.classList.add('auto');
       inp.title = 'Valeur reprise du briefing — à confirmer sur l\'OFP';
     }
@@ -45,6 +48,8 @@ function buildValues(){
       d.classList.toggle('nil', estNil(inp.value));
       d.classList.remove('auto');          /* corrigee a la main : plus une reprise */
       delete state.auto[k];
+      d.classList.remove('ofp');           /* modifiee a la main : plus une valeur OFP */
+      delete state.ofpVals[k];
       inp.removeAttribute('title');
       refreshValues();
       save();
