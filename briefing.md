@@ -1,11 +1,28 @@
 # BRIEFING PRÉ-VOL : INFINITE FLIGHT
 
-**REV 37**
+**REV 38**
 Document de simulation. Aucune valeur opérationnelle réelle.
 
 ---
 
-## CE QUI CHANGE DEPUIS LA REV 36
+## CE QUI CHANGE DEPUIS LA REV 37
+
+**Objet de la révision : la page fait le temps 2 elle-même, et deux règles sont recalées sur les premiers relevés.** Depuis le 29/11/2026, la checklist en ligne importe l'OFP SimBrief (bouton IMPORTER L'OFP, puis METTRE À JOUR AVEC L'OFP) et écrit ses valeurs par-dessus la feuille du temps 1 : dans VALEURS DU VOL comme dans la section SAISIE FMS du type. Les estimations de la feuille restent visibles en badge `REV` sous chaque case, pour la comparaison du §9. Un onglet ALERTES et un bouton « Copier le diagnostic » complètent la page.
+
+| # | Objet | Nature |
+|---|---|---|
+| 1 | §A.2, §A.4 : au temps 2, l'OFP importé écrase les 49 estimations dans la page ; une saisie à la main reste prioritaire | précision |
+| 2 | §0.4 : ZFW en AUTO quand la masse à vide SimBrief du type est à moins de 500 kg de celle d'IF, forcé sinon ; tableau des types vérifiés, A20N en première ligne | changement |
+| 3 | §0.7, §A.4 : coefficient distance de route en deux paliers, 1,25 sous 700 NM et 1,10 au-dessus, sur deux relevés | changement |
+| 4 | §6.2 : ligne A320neo (`A20N`) créée, premier point Vapp 136 kt pour un LW de 60,1 t | ajout |
+| 5 | §A.6 : FMS par type dans la page, A330 et A340 avec la famille A320, A350 avec l'A388 ; onglet renommé FMS A380 / A350 | ajout |
+| 6 | §A.5, §8 : onglet ALERTES et diagnostic à copier comme recette de la feuille chargée ; Pilot ID modifiable dans la page | ajout |
+| 7 | §9 : registre distance volée / orthodromie et consommation A20N complétés sur SK2801 du 29/11/2026 ; cost index relevé | ajout |
+| 8 | §8 : points ouverts « JTSN GW sur A350 » et « Vapp A320neo » ajoutés ; le point « changement de Pilot ID » du rapport REV 33 est fermé par la page | mise à jour |
+
+⚠ **Ce que cette révision ne fait pas.** Elle ne touche ni aux 49 cellules, ni aux gabarits SAISIE FMS (39 et 79 lignes), ni au vocabulaire du §A.5 : aucune feuille existante ne casse, aucune clé n'entre au registre.
+
+## CE QUI CHANGEAIT DEPUIS LA REV 36
 
 **Objet de la révision : la famille A320 a sa section SAISIE FMS, comme l'A388.** La feuille d'un vol A318, A319, A320, A321, A19N, A20N ou A21N porte désormais ses valeurs MCDU, et l'onglet FMS Airbus de la page les affiche en tête, au-dessus du tutoriel.
 
@@ -98,7 +115,8 @@ pour une masse qui n'est pas celle du vol.
 ⇒ Je sors quand même la feuille derrière, avec le ZFW et la chaîne des masses en `[MANQUE]`. Une feuille incomplète et signalée vaut mieux qu'une feuille complète et fausse.
 
 **TEMPS 2 : APRÈS SIMBRIEF**
-Milan colle l'OFP, ou sa capture. Je sors le briefing en six blocs (§A.4), cartouches en tête.
+Milan clique METTRE À JOUR AVEC L'OFP dans la page : elle lit l'OFP SimBrief par l'API (Pilot ID gardé) et écrit ses valeurs dans VALEURS DU VOL et dans la section SAISIE FMS du type, par-dessus la feuille. Puis il me colle le diagnostic (« Copier le diagnostic », onglet ALERTES) ou l'OFP. Je sors le briefing en six blocs (§A.4), cartouches en tête, sur les valeurs de l'OFP.
+⇒ **Depuis la REV 38, la recopie du temps 2 est faite par la page, pas par moi.** Ce que je relis dans le diagnostic, c'est l'écart entre mes estimations et l'OFP, pas une liste de cases à remplir.
 
 **ENSUITE, À LA DEMANDE**
 Ce qu'il lit à l'écran du simulateur, et tout écart entre le sim et ce dossier.
@@ -277,7 +295,7 @@ Non demandé, sauf s'il change : le build, le serveur (Expert par défaut), le c
 | Masse à vide IF | donnée par Milan, ou registre du §9 `[SIM]` |
 | Charge utile | pax × 100 kg + fret, valeurs du §0 `[CALC]` |
 | Poids zéro carburant | masse à vide IF + charge utile `[CALC]` |
-| Trip | consommation horaire du type × ETE estimé ; ETE sur la distance de route estimée, orthodromie × 1,20 (§0.7) `[CALC]` |
+| Trip | consommation horaire du type × ETE estimé ; ETE sur la distance de route estimée, orthodromie × coefficient du §0.7 `[CALC]` |
 | TOW | ZFW + bloc − taxi `[CALC]` |
 | LW | TOW − trip `[CALC]` |
 | Autobrake départ | MAX, sauf motif écrit `[CALC]` |
@@ -306,6 +324,7 @@ Non demandé, sauf s'il change : le build, le serveur (Expert par défaut), le c
 
 ⚠ Aucune de ces 49 n’est une valeur de dispatch. Elles existent pour que la checklist s'affiche complète et pour donner un ordre de grandeur à comparer.
 ⇒ Au temps 2, elles se réécrivent sur l'OFP et le MCDU, et tout écart supérieur à un cran se nomme en sortie (§A.3 règle 7).
+⇒ **Mécanique dans la page depuis la REV 38** : à l'import de l'OFP, toute case que SimBrief fournit prend la valeur OFP (badge `OFP`), l'estimation de la feuille reste lisible en badge `REV` sous la case, et un clic sur ce badge la rétablit. Une case saisie à la main n'est jamais écrasée. Les cases que SimBrief ne fournit pas gardent la feuille : portes, autobrakes, DA, Inbound, Point inbound, Masse à vide IF, Montée initiale, Approche lisse, Vitesse FAF, Plancher finale. Les trois planchers du §5.1 s'appliquent aussi à la valeur OFP : une Vref ou une Vapp importée sous un plancher observé du type est relevée au plancher, et une info le dit.
 ⚠ **Exception au paragraphe précédent : `Plancher finale`, `Vapp` et `Vref`.** Elles sont des valeurs à voler, pas seulement à comparer. Elles ne descendent jamais sous un plancher observé dans IF (§5.1), quelle que soit la valeur de l'OFP ou d'un outil.
 
 ### BLOC 1 · MCDU APRÈS IMPORT
@@ -449,14 +468,16 @@ La feuille du vol n'est pas seulement lue par Milan : elle est chargée par la c
 
 ## A.6 · SECTION SAISIE FMS
 
-**Quand.** Obligatoire dans toute feuille dont le type a un gabarit de saisie FMS. Au 21/11/2026, deux gabarits :
+**Quand.** Obligatoire dans toute feuille dont le type a un gabarit de saisie FMS. Au 29/11/2026, deux gabarits :
 
 | Types | Titre de la section | Gabarit | Lignes | Onglet qui l'affiche |
 |---|---|---|---|---|
-| `A388` | `## SAISIE FMS A388 (§7.A)` | §15 de `page_A380-800_FMS.md` | 79 | A380-800 FMS |
-| `A318` `A319` `A320` `A321` `A19N` `A20N` `A21N` | `## SAISIE FMS <type> (§2.5)` | §2.5 de ce dossier | 39 | FMS Airbus |
+| `A388` `A359` `A35K` | `## SAISIE FMS <type> (§7.A)` | §15 de `page_A380-800_FMS.md` | 79 | FMS A380 / A350 |
+| `A318` `A319` `A320` `A321` `A19N` `A20N` `A21N` `A332` `A333` `A338` `A339` `A342` `A343` `A345` `A346` | `## SAISIE FMS <type> (§2.5)` | §2.5 de ce dossier | 39 | FMS Airbus |
 
 Un type sans gabarit n'a pas de section.
+
+⇒ **Depuis la REV 38, la page choisit l'onglet FMS d'après le type** (feuille, puis OFP qui l'emporte), le met en premier avec le type dans son libellé (« FMS Airbus · A20N »), et c'est lui que l'import OFP remplit ; l'autre onglet reste accessible avec un avertissement. La table des codes vit dans `js/data/fms_types.js`. L'A330 et l'A340 d'IF partagent le MCDU de la famille A320 ; l'A350 partage le FMS de l'A380 `[SIM]`, déclaré par Milan le 29/11/2026. Les 79 lignes servent telles quelles à l'A350 ; la ligne JTSN GW y est à vérifier (§8). Une écriture comme « A321neo » ou « A350-1000 » dans la feuille est ramenée au code OACI par la page.
 
 **Titre.** Celui du tableau ci-dessus, avec le code OACI exact du type volé. La page reconnaît la section à ce titre : un autre code n'est affiché par aucun onglet.
 
@@ -619,9 +640,17 @@ Ordre, libellés et valeurs par défaut relevés sur `dispatch.simbrief.com`, af
 | Passagers (Passengers) | chiffre | capacité du type × 0,85, arrondi |
 | Fret (Freight, KG) | chiffre, 0 si rien | fret retenu |
 | Charge utile (Payload, KG) | chiffre | pax × 100 kg + fret |
-| Poids zéro carburant (ZFW, KG) | chiffre forcé | masse à vide IF du type (§9) + charge utile |
+| Poids zéro carburant (ZFW, KG) | AUTO si le type est au tableau ci-dessous avec un écart inférieur à 500 kg, sinon chiffre forcé | masse à vide IF du type (§9) + charge utile |
 
-⇒ **Le ZFW est le champ qui compte le plus.** Il se force à la masse que l'avion aura RÉELLEMENT dans IF. C'est le seul moyen d'obtenir vitesses et flex calculées pour la masse volée.
+⇒ **Le ZFW est le champ qui compte le plus.** Il doit valoir la masse que l'avion aura RÉELLEMENT dans IF. C'est le seul moyen d'obtenir vitesses et flex calculées pour la masse volée.
+⇒ **Depuis la REV 38, deux cas** (décision du 29/11/2026, vol SK2801). Quand la masse à vide que SimBrief applique au type est à moins de 500 kg de celle relevée dans IF, le ZFW reste en AUTO : SimBrief calcule alors la même masse qu'IF, à condition de charger dans IF les passagers et le fret retenus par l'OFP (plus l'écart par passager du §9). Quand l'écart dépasse 500 kg, le ZFW se force comme avant. La masse à vide SimBrief se lit sur l'OFP : ZFW estimé moins charge utile.
+
+| Type | Masse à vide SimBrief | Masse à vide IF | Écart | ZFW |
+|---|---|---|---|---|
+| `A20N` | 44 339 kg (OFP SK2801, 29/11/2026) | 44 300 kg | 39 kg | AUTO |
+| `A318` | 37 416 kg | ≈ 39 500 kg | ≈ 2 100 kg | forcé |
+| `A388` | ≈ 285 000 kg (OFP N388SB, 29/11/2026) | 276 630 kg | ≈ 8 400 kg | forcé |
+| autres types | à lire sur le premier OFP | §9 | | forcé tant que l'écart n'est pas relevé |
 ⚠ Masse à vide du type absente du §9 : je la demande à Milan par l'alerte du §A.2, et le champ sort en `[MANQUE]` tant qu'elle n'est pas donnée. Une estimation sur un type voisin s'est écartée de 4 900 kg.
 ⚠ **Les trois derniers champs sortent d'usine en `NONE`, `AUTO` et `AUTO`** : Fret, Charge utile, Poids zéro carburant, relevés le 24/08/2026. La règle ne bouge pas : **les trois se forcent.** Un AUTO laissé en place fait calculer les vitesses sur une masse que l'avion n'aura pas.
 ⇒ Le champ Fret affiche `NONE` par défaut : taper 0 revient au même, mais la case est alors traitée.
@@ -666,11 +695,11 @@ Ordre, libellés et valeurs par défaut relevés sur `dispatch.simbrief.com`, af
 
 | Champ | À taper | Valeur attendue |
 |---|---|---|
-| Selected Route | vide | orthodromie `nnn NM` · route estimée `nnn NM` (orthodromie × 1,20) |
+| Selected Route | vide | orthodromie `nnn NM` · route estimée `nnn NM` (orthodromie × 1,25 sous 700 NM, × 1,10 au-dessus) |
 
 ⚠ **Depuis la REV 35, je ne fournis plus de route.** Le champ reste vide et SimBrief génère la sienne à la création de l'OFP. Ma source de route, des plans publics parfois vieux de plusieurs années, ne connaît ni le cycle AIRAC en vigueur, ni les voies fermées, ni le vent du jour : sur VY1158 du 12/11/2026, elle annonçait 700 NM pour 854 NM volés.
-⇒ La valeur attendue garde deux chiffres que je sais calculer : l'orthodromie, exacte, et une distance de route estimée à l'orthodromie × 1,20. C'est cette distance estimée qui sert à l'ETE, au délestage et au bloc de la feuille (§A.4).
-⇒ Le coefficient 1,20 se recale sur le registre « distance volée / orthodromie » du §9 : il change quand trois vols au moins s'en écartent dans le même sens.
+⇒ La valeur attendue garde deux chiffres que je sais calculer : l'orthodromie, exacte, et une distance de route estimée à l'orthodromie multipliée par un coefficient. C'est cette distance estimée qui sert à l'ETE, au délestage et au bloc de la feuille (§A.4).
+⇒ **Coefficient en deux paliers depuis la REV 38** : 1,25 quand l'orthodromie est inférieure à 700 NM, 1,10 au-dessus. Il vient des deux relevés du §9 : 1,28 sur VY1158 (666 NM, route par Palma et la côte africaine) et 1,09 sur SK2801 (1 335 NM, route presque directe). Le coefficient unique de 1,20 des REV 35 à 37 surestimait de 10 % une longue étape, donc son trip, son bloc et son bloc horaire ; la méthode carburant, elle, était juste à 1 % une fois la distance corrigée. Le seuil de 700 NM et les deux valeurs se recalent au troisième relevé.
 ⇒ Au temps 2, la distance et la route de l'OFP font foi `[OFP]`. Un écart de plus de 10 % entre la distance de l'OFP et ma distance estimée se relève au §9.
 ⚠ **Position déclarée, non recontrôlée le 24/08/2026** `[FORM]`. Sa place entre Entrées de texte et Aéroports alternatifs vient de la déclaration existante, pas des captures de ce jour-là. Elle se revérifie à la prochaine capture qui descend la page en entier.
 ⇒ Six raccourcis externes sur la barre de section : FlightAware, SkyVector, RouteFinder, GRD, EDI-GLA, Eurocontrol. Milan peut toujours y prendre une route et la coller dans `Selected Route` ; ce n'est plus la feuille qui la propose.
@@ -1106,6 +1135,7 @@ Ce que le MCDU remplit seul (piste, ILS, fréquence, élévation, TRANS LVL, LDG
 | A321 | `[MANQUE]` | pente estimée, non confirmée | `[MANQUE]` |
 | A330-900neo | `[MANQUE]` | `[MANQUE]` | `[MANQUE]` |
 | A321neo (`A21N`) | relevées | un point, pente à établir | `[MANQUE]` |
+| A320neo (`A20N`) | lire la ligne A320 jusqu'au premier relevé au placard | un point de rang 2, pente à établir (REV 38) | `[MANQUE]` |
 | CRJ-1000 (`CRJX`) | volets 45 `[DOC]`, autres crans `[TIERS]`, désaccord sur volets 20 | borne `[DOC]`, table `[TIERS]`, plancher `[SIM]` posé | `[MANQUE]` |
 
 ⇒ Ces sept trous datent de trois révisions. Ils se comblent en une session : les VFE se lisent au badin cran par cran, la limite d'assiette se lit dans la fiche du type, la pente Vref sort de deux vols à des masses différentes.
@@ -1211,6 +1241,14 @@ La **VFE** est une limite structurale : la dépasser abîme. La **vitesse de sé
 ⇒ La masse d'atterrissage est reconstituée : masse lue au parking après le vol, plus le carburant du roulage retour. Elle n'a pas été lue en courte finale.
 ⇒ À cette masse, la table A321 donnait 148 kt en Vref + 5 : l'écart est de 2 kt, sous le seuil de 5 kt du §2.3. La Vapp du MCDU a été volée telle quelle.
 ⇒ **Deuxième point à prendre sur un vol dont la masse d'atterrissage s'écarte d'au moins 8 t de celle-ci.** Deux points donnent la pente, et ferment le point bloquant du §8 pour ce type.
+
+**A320neo (`A20N`)** *(REV 38)* : **un seul point, pente non établie.** La table A320 ci-dessus lui donnait 4 kt de trop à cette masse : elle ne se lit plus pour lui sans ce correctif.
+
+| LW | Vapp | Source |
+|---|---|---|
+| 60,1 t | 136 kt | OFP SimBrief SK2801 EKCH vers LPPT, 29/11/2026, rang 2 `[OFP]`, vent de Lisbonne faible |
+
+⇒ Point de rang 2, pas de rang 1 : la Vapp du MCDU et la vitesse tenue en finale sur ce vol, relevées au §9, le feront monter. Deuxième point à prendre sur un vol dont la masse d'atterrissage s'écarte d'au moins 6 t.
 
 **A330-900neo** : `[MANQUE]`. Aucune table, aucune pente : la première Vapp du MCDU sur le type sert de point de départ, et deux vols à des masses différentes donnent la pente.
 
@@ -1444,7 +1482,7 @@ Carburant restant relevé · AIDS FLIGHT REPORT et LANDING REPORT relevés (§9)
 
 ### 7.A · A380-800 (`A388`) · SAISIE FMS
 
-La page en ligne affiche l'onglet A380-800 FMS en permanence ; son contenu ne s'applique qu'aux vols sur A388.
+La page en ligne affiche l'onglet FMS A380 / A350 (anciennement A380-800 FMS) ; son contenu s'applique aux vols sur A388, A359 et A35K (§A.6), et la page le met en premier quand le type du vol est l'un des trois.
 
 La saisie complète, onglet par onglet, vit dans `page_A380-800_FMS.md`, affichée par la page en ligne dans l'onglet A380-800 FMS. Elle n'est pas lue par le parseur et n'ajoute aucune clé au registre. Relevée sur 26 captures du FMS 1, vol test LFBO vers LFPO, N388SB, 29/10/2026 `[SIM]`. Chaque feuille A388 porte la section décrite au §A.6, écrite à partir du gabarit de 79 lignes du §15 de cette page.
 
@@ -1493,6 +1531,8 @@ OFP de moins de 2 h · MIN DIV et BINGO calculés · distance MCDU = distance OF
 | **A388 : champs remplis par l'import** (§7.A) | un deuxième vol A388 après import | REV 33 |
 | **Gabarit SAISIE FMS famille A320** (§2.5) : pages INIT 2/2 et PERF APPR, champ LDG CONF | un vol famille A320 : chaque nom de page et de champ se lit à l'écran | REV 37 |
 | **Gestes de l'onglet FMS Airbus dans le build** (§2.4) : pages HOLD et AIRWAYS, RAD NAV saisi à la main | un vol : chaque page s'ouvre ou ne s'ouvre pas, et la course ILS affichée se compare à la piste | REV 36 |
+| **Ligne JTSN GW du gabarit A388 sur A350** (§A.6) : l'A350-900 réel n'a pas de vidange carburant, l'A350-1000 en a une | un vol A359 ou A35K : la ligne existe au FMS ou n'existe pas | REV 38 |
+| **Vapp A320neo** (§6.2) : un point de rang 2 | la Vapp du MCDU et la vitesse tenue en finale sur SK2801, puis un vol à une masse écartée d'au moins 6 t | REV 38 |
 
 ⚠ **Le §6.7 ne bloque rien non plus.** Une approche automatique qui n'existe pas dans le build ne bloque aucun départ : elle ne se briefe pas, voilà tout.
 ⚠ **Deux points du tableau se ferment sans voler** : une mise sous tension au parking suffit pour le mémo ADIRS et pour la lecture GW − FOB.
@@ -1504,6 +1544,7 @@ OFP de moins de 2 h · MIN DIV et BINGO calculés · distance MCDU = distance OF
 ⚠ Une case n/a est traitée. Une case vide est oubliée.
 
 ⚠ **Recette de la feuille chargée** : toutes les valeurs résolues, aucun bandeau d'anomalie, aucune case marquée non résolue. Une seule case vide sans motif affiché est un défaut de format de la feuille, pas de la page (§9).
+⇒ **Depuis la REV 38, la recette se lit dans l'onglet ALERTES** : zéro ligne de feuille non reconnue, zéro alerte bloquante, et les cases obligatoires du FMS du type remplies. Toute anomalie se transmet par le bouton « Copier le diagnostic », collé tel quel dans la conversation : il porte la version de la page, le vol, la feuille, l'OFP, les alertes avec leurs chemins JSON, les erreurs JavaScript et les repères OFP (distance, trip, bloc, masses, cost index, pistes). Le diagnostic est aussi le relevé du §9 : une fois collé après le vol, les chiffres SimBrief n'ont plus à être recopiés à la main.
 
 ---
 
@@ -1544,15 +1585,17 @@ Ce tableau n'est pas une liste de relevés à faire : c'est la mémoire des vale
 
 **CONSOMMATION RELEVÉE PAR TYPE** : A21N, environ 1,9 t/h en moyenne montée comprise `[CALC]`, sur un seul vol (HV6867, 24/09/2026 : environ 5 450 kg de vol pour un temps affiché de 03:09). L'estimation de la feuille, 2,4 t/h, était trop forte d'environ 20 %. À recouper sur deux autres vols avant d'en faire une règle.
 A20N, environ 2,1 t/h en moyenne montée comprise `[CALC]`, sur un seul vol (VY1158, 12/11/2026 : 4,1 t pour 1 h 56 de vol). L'estimation de la feuille, 2,0 t/h, était juste à 6 % près. À recouper sur deux autres vols.
+A20N, deuxième point, planifié et non volé `[OFP]` : SK2801 du 29/11/2026, trip 7 045 kg pour 1 459 NM à FL380, cost index 27, bloc 9 924 kg, ZFW 57 484, TOW 67 178, LW 60 133. L'estimation de la feuille à 2,1 t/h donnait 7 650 kg sur une distance surestimée ; ramenée à la distance de l'OFP, elle tombe à 6 960 kg, à 1 % du plan. La méthode carburant tient ; c'était la distance qui était fausse (§0.7).
 
 **DISTANCE VOLÉE / ORTHODROMIE** *(REV 35)* : ce rapport recale le coefficient 1,20 du §0.7.
 
 | Vol | Date | Orthodromie | Distance volée | Rapport |
 |---|---|---|---|---|
 | VY1158 LEBL-LMML | 12/11/2026 | 666 NM | 854 NM | 1,28 |
+| SK2801 EKCH-LPPT | 29/11/2026 | 1 335 NM | 1 459 NM (OFP) | 1,09 |
 | ____ | ____ | ____ | ____ | ____ |
 
-⇒ Un seul relevé, sur une route que SimBrief a fait passer par Palma et la côte nord-africaine : il ne recale rien à lui seul.
+⇒ Deux relevés, aux deux bouts de l'échelle : une courte étape déroutée par Palma et la côte nord-africaine, une longue étape presque directe. Ils fondent les deux paliers du §0.7 ; le troisième relevé les confirme ou les déplace.
 
 **IDENTIFICATION ET ÉQUIPEMENT : REGISTRE**
 
@@ -1560,6 +1603,7 @@ A20N, environ 2,1 t/h en moyenne montée comprise `[CALC]`, sur un seul vol (VY1
 |---|---|---|---|---|
 | PH-YHF | YHF | FHCP | 4869BD | non |
 | EC-MOX | MOX | CEMP | 345385 | non |
+| LN-RGN | RGN | GLRS | 47BA1D | non (SK2801, 29/11/2026 ; §0.2 bis laissé en démonstration sur l'OFP, N251SB) |
 | ____ | ____ | ____ | ____ | ____ |
 
 ⇒ Une chaîne composée avec un bouton **Constructeur** se recopie ici, sinon elle est refaite de zéro au vol suivant.
@@ -1590,4 +1634,4 @@ TD IAS / GS ____ / ____ · Vz au toucher ____ fpm · G max ____ · écart d'axe 
 Comportement inattendu observé ____ · valeur affichée jugée fausse ____ · ligne du §2.3 à corriger ____
 Ligne de la liste « à revérifier » confirmée corrigée ____ ⇒ elle sort du dossier à la révision suivante.
 
-**FIN · REV 37 · Simulation uniquement**
+**FIN · REV 38 · Simulation uniquement**
