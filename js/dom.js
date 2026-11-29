@@ -35,6 +35,10 @@ const el = {
   btnLiens:  document.getElementById('btnLiens'),
   liensSheet:document.getElementById('liensSheet'),
   liensListe:document.getElementById('liensListe'),
+  /* onglet Alertes (alertes.js) */
+  btnAlertes:  document.getElementById('btnAlertes'),
+  alertesSheet:document.getElementById('alertesSheet'),
+  alertesBody: document.getElementById('alertesBody'),
   btnLoad:  document.getElementById('btnLoad'),
   btnOfp:   document.getElementById('btnOfp'),   /* Importer l'OFP (ofp.js) */
   ofpBilan: document.getElementById('ofpBilan'), /* bilan du remplissage de Valeurs du vol */

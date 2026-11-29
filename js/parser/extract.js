@@ -17,6 +17,9 @@ let refus = [];            /* valeurs refusées hors des 34 du cartouche */
    est la ; affichees par l'onglet ALERTES. */
 let nonReconnues = [];
 let sectionsAbsentes = [];
+/* lot B · valeurs lues dans la feuille, telles quelles : l'onglet ALERTES
+   les compare a l'OFP meme quand une case a ete alignee sur lui */
+let revValeurs = {};
 
 /* titres de la feuille : titres markdown et lignes en gras isolees */
 function titresFeuille(lines){
@@ -68,6 +71,7 @@ function extractValues(txt){
     .filter(r=> r.unknown && LIBELLES_SANS_CASE.indexOf(registreNorm(r.label)) < 0)
     .map(r=>({ ligne:r.line, section:r.titre || '', texte:(lines[r.line-1] || '').trim() }));
   sectionsAbsentes = sectionsManquantes(lines, out);
+  revValeurs = Object.assign({}, out);
   if(typeof state !== 'undefined'){ state.nonReconnues = nonReconnues; state.sectionsAbsentes = sectionsAbsentes; }
   return out;
 }

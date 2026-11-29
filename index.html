@@ -40,6 +40,8 @@
     <button type="button" class="btn ghost" id="btnFmsAirbus" aria-expanded="false" aria-controls="fmsAirbusSheet">FMS Airbus</button>
     <button type="button" class="btn ghost" id="btnRev" aria-expanded="false" aria-controls="revSheet">Dernière REV</button>
     <button type="button" class="btn ghost" id="btnLiens" aria-expanded="false" aria-controls="liensSheet">Liens</button>
+    <!-- compteur des alertes ; rouge s'il y en a une bloquante (js/alertes.js) -->
+    <button type="button" class="btn ghost" id="btnAlertes" aria-expanded="false" aria-controls="alertesSheet">Alertes</button>
     <button type="button" class="btn ghost danger" id="btnReset">Nouveau vol</button>
     <input type="file" id="file" accept=".md,.markdown,.txt,.json" hidden>
   </div>
@@ -138,6 +140,13 @@
     <ul class="liens" id="liensListe"></ul>
   </section>
 
+  <!-- Alertes : règles de js/data/controles.js appliquées à la feuille, à l'OFP
+       et aux cases ; recalculées à chaque changement (js/alertes.js). -->
+  <section class="sheet" id="alertesSheet" hidden>
+    <h2>Alertes</h2>
+    <div class="alertes" id="alertesBody"></div>
+  </section>
+
   <div class="legend">
     <span><i style="background:var(--cyan)"></i>valeur saisie</span>
     <!-- NIL n'est pas une couleur mais un état : la légende le montre tel qu'il
@@ -166,6 +175,7 @@
 <script src="js/data/ofp_map.js?v=51"></script>
 <script src="js/data/ofp_valeurs_map.js?v=51"></script>
 <script src="js/data/liens.js?v=51"></script>
+<script src="js/data/controles.js?v=51"></script>
 <script src="js/state.js?v=51"></script>
 <script src="js/dom.js?v=51"></script>
 <script src="js/render.js?v=51"></script>
@@ -184,6 +194,7 @@
 <script src="js/rev.js?v=51"></script>
 <script src="js/fmsairbus.js?v=51"></script>
 <script src="js/liens.js?v=51"></script>
+<script src="js/alertes.js?v=51"></script>
 <script src="js/ui.js?v=51"></script>
 <script src="js/main.js?v=51"></script>
 </body>

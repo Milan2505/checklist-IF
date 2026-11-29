@@ -219,6 +219,33 @@ header{
 .rev-info b{color:var(--txt);font-weight:500}
 .btn:disabled{opacity:.45;cursor:default}
 
+/* ---------- onglet Alertes (js/alertes.js) ---------- */
+/* compteur : rouge s'il y a une alerte bloquante, ambre sinon, discret a zero */
+.btn.al-rouge:not(.on){border-color:#7a2b2b;color:#ff8b8b}
+.btn.al-ambre:not(.on){border-color:#4a3a12;color:var(--amber)}
+.alertes{padding:0 14px 14px;display:grid;gap:8px}
+.al{border:1px solid var(--line);border-left-width:3px;border-radius:var(--r);padding:9px 12px}
+.al-bloquant{border-left-color:#ff8b8b}
+.al-avertissement{border-left-color:var(--amber)}
+.al-info{border-left-color:var(--muted)}
+.al-tete{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}
+.al-grav{font-family:var(--mono);font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
+.al-bloquant .al-grav{color:#ff8b8b}
+.al-avertissement .al-grav{color:var(--amber)}
+.al-msg{font-size:13.5px;color:var(--txt)}
+.al-cases,.al-lignes{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:4px}
+.al-cases li{display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;font-size:12.5px}
+.al-lib{color:var(--muted)}
+.al-val{font-family:var(--mono);color:var(--cyan);overflow-wrap:anywhere}
+.al-src{font-family:var(--mono);font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);
+  border:1px solid var(--line);border-radius:4px;padding:0 5px}
+.al-aller{margin-left:auto;font:inherit;font-size:11.5px;color:var(--cyan);background:none;border:0;padding:0;
+  text-decoration:underline;text-underline-offset:2px;cursor:pointer}
+.al-lignes li{font-family:var(--mono);font-size:11.5px;color:var(--muted);overflow-wrap:anywhere}
+/* « Aller à la case » : surbrillance breve de la case atteinte */
+@keyframes al-flash{0%,60%{background:color-mix(in srgb, var(--amber) 22%, transparent)}100%{background:transparent}}
+.flash{animation:al-flash 2.2s ease-out;border-radius:6px}
+
 /* ---------- onglet Liens ---------- */
 /* une carte par site (js/liens.js) : nom et domaine, Agrandir, Deplier ;
    dessous, le cadre du site ou le renvoi vers Agrandir */

@@ -36,6 +36,7 @@ async function autoLoad(){
   paintPorts();
   paintFms();
   ofpPaintValeurs();        /* OFP garde en memoire : badges et bilan */
+  paintAlertes();           /* onglet ALERTES (alertes.js) */
   validateSheet();          /* la feuille restaurée du stockage se revalide */
   await autoLoad();
 })();

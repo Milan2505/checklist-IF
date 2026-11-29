@@ -679,3 +679,53 @@ Consignes `consignes_claude_code_registre_alertes_diagnostic.md`, trois lots, tr
 | Tests Node | **passé** : `ofp_decode.test.js` 1126, 0 échec ; `registre.test.js` 759, 0 échec (identifiants uniques ; 64 cases et `FIELDS` dans le même ordre ; une entrée par ligne des deux gabarits FMS, dans l'ordre ; identité ; aucun alias en double, même sans ponctuation ; parseur et registre se répondent ; feuille conforme sans ligne non reconnue ; ligne mal écrite relevée avec ligne et section ; titre de cartouche modifié signalé, lecture intacte ; toutes les sources OFP appelées sans exception sur les deux fixtures) |
 | Lecture inchangée | **passé** : les 25 documents `.md` du dépôt lus par le parseur avant et après : valeurs, cartouches et refus identiques ; libellés du parseur identiques octet pour octet ; `FIELDS` et lignes d'identité identiques |
 | Page | **passé** : panneau Valeurs, bandeau, badge et blocs aéroport identiques à HEAD sur les deux feuilles REV 27 (140 lignes) ; parcours REV puis OFP, badges, Tout aligner, rechargement, onglets FMS par type et type B738 : résultats identiques à ceux du commit précédent ; aucune erreur console |
+| Tiret long | un seul dans les lignes ajoutées : le libellé affiché de la case `fl`, recopié tel quel de `FIELDS`, qui en porte un ; le changer modifierait la page |
+
+### Lot B · moteur de contrôles et onglet ALERTES
+
+- Bouton **Alertes** après Liens, avec le compteur (« ALERTES · 3 ») : rouge s'il y a au moins une alerte bloquante, ambre sinon, sans couleur à zéro. Les alertes viennent dans l'ordre bloquant, avertissement, info.
+- `js/data/controles.js` : les règles sont des données, une entrée par règle (`id`, `gravite`, `champs`, `si`, `test`, `message`, ou `alertes` pour une règle qui en lève plusieurs). `js/alertes.js` : le moteur (contexte, contrôles), testable sous Node, et l'onglet.
+- Chaque alerte donne sa gravité, son message, et les cases concernées avec leur valeur et leur source (REV, OFP, manuel, vide), chacune avec **Aller à la case** : l'onglet s'ouvre (Valeurs, FMS Airbus ou FMS A380 / A350) et la case clignote en ambre. Les lignes FMS portent pour cela un repère `data-cle`.
+- Recalcul à chaque changement de case, chargement de feuille ou import OFP (`refreshValues`), et au démarrage.
+- Les valeurs lues dans la feuille sont gardées à part (`revValeurs`) : l'écart feuille / OFP reste visible même après « Tout aligner ».
+
+**Règles livrées (27)**
+
+| Règle | Gravité | Ce qu'elle vérifie |
+|---|---|---|
+| `lignes_non_reconnues` | info | lignes de la feuille sans case ni réglage connu, citées avec numéro et section |
+| `section_absente` | avertissement | section attendue (§0.1 à §0.8, cartouches ① à ⑥) absente, avec ses cases encore vides ; section SAISIE FMS du type absente |
+| `obligatoire_vide_fms` | bloquant | ligne obligatoire du FMS du type sans valeur (17 lignes FMS Airbus, 26 FMS A380 / A350 : identité du vol, CI, niveau, masses, carburant, pistes, vitesses, volets, poussée, transitions, VAPP, configuration) |
+| `obligatoire_vide` | avertissement | case obligatoire de Valeurs du vol vide (les 49 cellules des cartouches), dès qu'un vol est chargé |
+| `type_inconnu` | avertissement | type absent de `fms_types.js` |
+| `rev_ofp_piste`, `rev_ofp_arrpiste`, `rev_ofp_degag`, `rev_ofp_fl`, `rev_ofp_type`, `rev_ofp_immat` | avertissement | feuille REV et OFP différents, les deux valeurs montrées |
+| `v1_vr_v2` | bloquant | V1 ≤ VR ≤ V2 |
+| `vapp_vref` | avertissement | VAPP entre VREF + 5 et VREF + 15 |
+| `vitesse_bornes` | avertissement | vitesse hors des bornes du registre (V1, VR, V2, VREF, VAPP, vitesses du cartouche ⑥) |
+| `tow_max`, `lw_max`, `zfw_max` | bloquant | TOW, LW, ZFW au-dessus des maxima de l'OFP (`weights.max_tow`, `max_ldw`, `max_zfw`) |
+| `bloc_minimum` | bloquant | BLOC ≥ trip + MIN DIV (dégagement + réserve finale) |
+| `lw_tow_trip` | avertissement | écart de plus de 500 kg entre LW et TOW − trip |
+| `bingo_mindiv` | info | BINGO différent de MIN DIV + 5 % (à 1 kg près) |
+| `reduction_acceleration` | avertissement | réduction au-dessous de l'accélération |
+| `transition_ofp` | avertissement | transition différente de `origin.trans_alt` |
+| `niveau_parite` | info | parité du niveau selon la route magnétique au TOC (jusqu'au FL410) |
+| `airac_perime` | avertissement | cycle AIRAC de l'OFP différent du cycle en vigueur |
+| `ofp_ancien` | info | OFP généré il y a plus de 12 h |
+| `eobt_passe` | info | EOBT de l'OFP passé de plus d'une heure |
+| `coord_format` | bloquant | point en coordonnées hors du format `ddmmN/dddmm` |
+
+**Choix faits sans la consigne**
+
+- « Case obligatoire vide : bloquant si FMS, avertissement sinon » : bloquant pour une ligne d'un onglet FMS, avertissement pour une case de Valeurs. Les lignes FMS obligatoires sont celles que l'OFP fournit toujours ; ZFWCG, THS FOR, BARO, HOLD (lues au SD ou dans la feuille) ne le sont pas. Sans ce tri, un OFP importé seul aurait toujours levé une alerte bloquante.
+- Les dépassements de masse et un BLOC insuffisant sont bloquants : la consigne ne donnait pas leur gravité.
+- Cycle AIRAC en vigueur : cycles de 28 jours depuis l'AIRAC 2401 du 25/01/2024, numérotés dans l'année. Vérifié sur la feuille REV 27, qui donne le 2608 « 06Aug26 to 02Sep26 » : le calcul trouve 2608 le 06/08/2026 et 2607 la veille. Le 29/11/2026, le cycle en vigueur est le 2612 ; les deux OFP des fixtures sont en 2611.
+- EOBT : celle de l'OFP (`times.sched_out`, date complète). Celle de la feuille (« 31 Aug 2026 - 17:25 ») n'est pas lue pour cette règle.
+- Parité du niveau : route magnétique de la ligne TOC du navlog (`track_mag`), ajoutée à l'objet OFP normalisé avec les trois masses maximales.
+
+| Contrôle du lot B | Résultat |
+|---|---|
+| Tests Node | **passé** : `controles.test.js` 73, 0 échec (les 27 règles déclenchées sur des cas construits, sans fixture ; valeurs et sources des cases citées ; AIRAC sur quatre dates ; zéro alerte bloquante sur DLH860 et N388SB importés seuls : DLH860 2 avertissements, 1 info, N388SB 2 avertissements) ; `ofp_decode` 1126 et `registre` 759, 0 échec |
+| Page, feuille REV puis N388SB | **passé** : page vide « Alertes » sans couleur ; feuille REV 27 : 3 avertissements, compteur ambre ; import N388SB : 11 alertes (cartouche ⑥ absent avec ses 4 cases encore vides, SAISIE FMS A388 absente, 4 cases obligatoires vides, six écarts feuille / OFP avec les deux valeurs, AIRAC, EOBT) ; V1 tapée à 170 : alerte bloquante, compteur rouge. Aller à la case piste : Valeurs ouvert, case en surbrillance et focalisée |
+| Ligne FMS obligatoire | **passé** : feuille avec section SAISIE FMS A20N, V1 à NIL, sans OFP : alerte bloquante ; Aller à la case : FMS Airbus ouvert, ligne V1 en surbrillance |
+| Titre de section modifié | **passé** : « ③ Vitesses et trajectoire » renommé : la page tient, l'alerte « Section « Cartouche ③ · Vitesses et trajectoire » absente » apparaît |
+| Onglets existants | **passé** : parcours REV puis OFP et FMS par type identiques au lot A ; onglet Liens identique ; un seul onglet ouvert à la fois ; aucune erreur console |

@@ -70,7 +70,7 @@ function validateSheet(){
     save();
   }else{
     cartouche = null; refus = []; trace = null;
-    nonReconnues = []; sectionsAbsentes = [];
+    nonReconnues = []; sectionsAbsentes = []; revValeurs = {};
     state.nonReconnues = []; state.sectionsAbsentes = [];
   }
   paintAlert();

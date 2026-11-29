@@ -27,6 +27,7 @@ function refreshValues(){
   paintPorts();                    /* les blocs aéroport suivent les mêmes valeurs */
   paintFms();                      /* les onglets FMS suivent le Type */
   ofpPaintValeurs();               /* badges de comparaison OFP et bilan (ofp.js) */
+  paintAlertes();                  /* onglet ALERTES (alertes.js) */
 }
 
 /* Valeur resolue de `Type` au cartouche ①, normalisee : c'est la seule

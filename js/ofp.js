@@ -151,6 +151,9 @@ function ofpNormaliser(j){
     starTrans: ofpTxt(g.star_trans),
     steps: ofpBrut(g.stepclimb_string),
     toc: toc ? { lat:ofpNum(toc.pos_lat), lon:ofpNum(toc.pos_long), oat:ofpNum(toc.oat) } : null,
+    /* lot B · controles : route magnetique au TOC, masses maximales */
+    tocTrackMag: toc ? ofpNum(toc.track_mag) : null,
+    max: { tow:kg(we.max_tow), ldw:kg(we.max_ldw), zfw:kg(we.max_zfw) },
     lb: lb,
     m: {
       zfw:kg(we.est_zfw), ramp:kg(fu.plan_ramp), taxi:kg(fu.taxi), trip:kg(fu.enroute_burn),

@@ -24,7 +24,9 @@ const ONGLETS = [
   { btn:el.btnFmsAirbus, panneau:el.fmsAirbusSheet, ouvert:fmsAirbusOuvert },
   { btn:el.btnRev,    panneau:el.revSheet,    ouvert:revOuvert },
   /* Liens : cartes et apercus construits a la premiere ouverture */
-  { btn:el.btnLiens,  panneau:el.liensSheet,  ouvert:liensOuvert }
+  { btn:el.btnLiens,  panneau:el.liensSheet,  ouvert:liensOuvert },
+  /* Alertes : controles recalcules a l'ouverture (alertes.js) */
+  { btn:el.btnAlertes, panneau:el.alertesSheet, ouvert:alertesOuvert }
 ];
 
 function montrerOnglet(o, on){

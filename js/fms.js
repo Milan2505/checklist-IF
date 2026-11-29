@@ -135,7 +135,7 @@ function htmlSaisie(s, att, ref, o){
     compteFms(s.rows.length, att, ref)+
     pages.map(p=>
       '<div class="fms-page"><div class="fms-page-t">'+esc(p)+'</div><dl class="fms-lignes">'+
-      parPage[p].map(r=> '<dt>'+esc(r.champ)+'</dt>'+saisieDd(r.saisie)).join('')+
+      parPage[p].map(r=> '<dt data-cle="'+esc(ofpCle(r.page, r.champ))+'">'+esc(r.champ)+'</dt>'+saisieDd(r.saisie)).join('')+
       '</dl></div>').join('')+
     (s.apres ? '<div class="md fms-note">'+md2html(s.apres)+'</div>' : '');
 }
@@ -165,7 +165,7 @@ function htmlSaisieOfp(s, att, ref, o){
       '<div class="fms-page"><div class="fms-page-t">'+esc(p)+'</div><dl class="fms-lignes avec-ofp">'+
       parPage[p].map(l=>{
         const e = fmsEcart(l.feuille, l.ofp) ? 'ecart' : '';
-        return '<dt'+(e ? ' class="ecart"' : '')+'>'+esc(l.champ)+'</dt>'+
+        return '<dt data-cle="'+esc(ofpCle(l.page, l.champ))+'"'+(e ? ' class="ecart"' : '')+'>'+esc(l.champ)+'</dt>'+
           (l.feuille === null ? '<dd class="vide'+(e ? ' ecart' : '')+'">__</dd>' : saisieDd(l.feuille, e))+
           ofpDd(l.ofp, e);
       }).join('')+
