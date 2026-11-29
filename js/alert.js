@@ -106,6 +106,7 @@ function paintUnresolved(){
    les reprises d'un briefing precedent : un 1100 faux survivait a tous
    les rechargements, y compris a la feuille corrigee. Desormais :
      saisie du pilote (non vide ET pas marquee auto) -> intouchable
+     valeur de l'OFP (marque ofpVals, ofp.js)         -> intouchable
      reprise d'un briefing                            -> ecrasee
      reprise devenue absente ou refusee               -> EFFACEE
 ------------------------------------------------------------ */
@@ -114,10 +115,11 @@ function fillFrom(got){
   FIELDS.forEach(([k])=>{
     const inp   = document.getElementById('f-'+k);
     const neuf  = (got && got[k] != null) ? String(got[k]) : '';
-    /* REV puis OFP : une case remplie par l'OFP faute de valeur REV (marque 1)
-       cede a la feuille ; une case ou le pilote a choisi l'OFP (marque 2) non */
-    const saisi = (state.values[k]||'').trim() && !state.auto[k] && state.ofpVals[k] !== 1;
-    if(saisi) return;                                   /* saisie du pilote : intouchable */
+    /* temps 2 (§A.4) : une case venue de l'OFP ne cede pas a une feuille
+       chargee ou rechargee ; la feuille garde son badge « REV x » dessous */
+    const plein = (state.values[k]||'').trim();
+    if(plein && state.ofpVals[k]) return;               /* valeur de l'OFP : elle prime */
+    if(plein && !state.auto[k]) return;                 /* saisie du pilote : intouchable */
 
     if(neuf){
       state.values[k] = neuf;

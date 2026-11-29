@@ -4,7 +4,9 @@
    echec. 1 · chaque regle declenchee au moins une fois sur un cas
    construit, sans fixture ; 1 bis · une cellule REV en texte d'attente
    sur une ligne FMS ne bloque jamais ; 1 ter · la feuille REV 37 SK2801
-   (archives/) chargee seule : zero alerte bloquante ; 2 · zero alerte
+   (archives/) chargee seule : zero alerte bloquante ; puis un OFP au
+   temps 2 (construit, et DLH860 si la fixture est la) : l'OFP reecrit
+   les cases, la saisie reste, zero avertissement REV / OFP ; 2 · zero alerte
    bloquante sur les deux OFP des fixtures importes proprement (sautes,
    et annonces, sans fixtures).
 ============================================================ */
@@ -71,33 +73,41 @@ ok(!de(l, 'section_absente').length, 'section SAISIE FMS présente : pas d\'aler
 l = alertes({ feuille:true, values:{ type:'B738' } });
 egal(de(l, 'type_inconnu').length, 1, 'type B738 : inconnu de fms_types.js');
 
-/* coherence REV / OFP : sur la valeur ACTUELLE de la case */
+/* coherence REV / OFP : toujours des infos (§A.4, l'OFP gagne d'office a
+   l'import), calculees sur la valeur ACTUELLE de la case */
 const REV6 = { piste:'26R', arrpiste:'04L', degag:'LFKJ', fl:'330', type:'A320', immat:'D-AINA' };
 const AUTO6 = { piste:1, arrpiste:1, degag:1, fl:1, type:1, immat:1 };
-l = alertes({ feuille:true, ofp:OFP_MIN, values:Object.assign({}, REV6), auto:AUTO6, rev:REV6 });
+const OFP6 = { piste:'08L', arrpiste:'22R', degag:'LFML', fl:'350', type:'A20N', immat:'N251SB' };
+l = alertes({ feuille:true, ofp:OFP_MIN, values:OFP6, ofpVals:{ piste:1, arrpiste:1, degag:1, fl:1, type:1, immat:1 }, rev:REV6 });
 ['piste','arrpiste','degag','fl','type','immat'].forEach(k=>{
   const a = de(l, 'rev_ofp_'+k)[0];
-  ok(a && a.gravite === 'avertissement', 'case REV différente de l\'OFP : avertissement '+k);
+  ok(a && a.gravite === 'info', 'case réécrite sur l\'OFP, feuille différente : info '+k);
 });
-egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : 26R sur la feuille REV, 08L sur l\'OFP.', 'écart REV / OFP : les deux valeurs montrées');
-/* cases alignees sur l'OFP (Tout aligner : marque 2) : plus d'avertissement, une info */
-const ALIGNE = { piste:'08L', arrpiste:'22R', degag:'LFML', fl:'350', type:'A20N', immat:'N251SB' };
-l = alertes({ feuille:true, ofp:OFP_MIN, values:ALIGNE, ofpVals:{ piste:2, arrpiste:2, degag:2, fl:2, type:2, immat:2 }, rev:REV6 });
-egal(l.filter(a=> /^rev_ofp_/.test(a.regle) && a.gravite !== 'info').length, 0, 'cases alignées sur l\'OFP : aucun avertissement REV / OFP');
-egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : la feuille REV annonçait 26R, OFP 08L retenu.', 'case alignée : info qui rappelle la feuille');
-egal((de(l, 'rev_ofp_piste')[0] || {}).gravite, 'info', 'case alignée : info');
-/* une seule case alignee par son badge : les autres restent en avertissement */
-l = alertes({ feuille:true, ofp:OFP_MIN, values:Object.assign({}, REV6, { piste:'08L' }), auto:Object.assign({}, AUTO6, { piste:0 }), ofpVals:{ piste:2 }, rev:REV6 });
-ok((de(l, 'rev_ofp_piste')[0] || {}).gravite === 'info' && (de(l, 'rev_ofp_arrpiste')[0] || {}).gravite === 'avertissement', 'badge cliqué sur la piste seule : piste en info, arrivée en avertissement');
-/* saisie a la main differente de l'OFP : avertissement qui le dit */
+egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : la feuille annonçait 26R, OFP 08L retenu.', 'info qui rappelle la feuille');
+/* valeur REV retablie par son badge, ou saisie a la main : info, jamais avertissement */
+l = alertes({ feuille:true, ofp:OFP_MIN, values:Object.assign({}, OFP6, { piste:'26R' }), auto:{ piste:1 }, ofpVals:{ arrpiste:1 }, rev:REV6 });
+egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : 26R de la feuille REV gardé, 08L sur l\'OFP.', 'REV rétablie : info qui le dit');
+egal((de(l, 'rev_ofp_piste')[0] || {}).gravite, 'info', 'REV rétablie : info');
 l = alertes({ feuille:true, ofp:OFP_MIN, values:{ piste:'26L' }, rev:REV6 });
-egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : 26L saisi à la main, 08L sur l\'OFP.', 'saisie à la main différente de l\'OFP : avertissement');
+egal((de(l, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : 26L saisi à la main, 08L sur l\'OFP.', 'saisie à la main différente de l\'OFP : message');
+egal((de(l, 'rev_ofp_piste')[0] || {}).gravite, 'info', 'saisie à la main différente de l\'OFP : info');
+l = alertes({ feuille:true, ofp:OFP_MIN, values:Object.assign({}, REV6), auto:AUTO6, rev:REV6 });
+egal(l.filter(a=> /^rev_ofp_/.test(a.regle) && a.gravite !== 'info').length, 0, 'six cases REV différentes de l\'OFP : aucun avertissement');
 /* feuille et OFP egaux, ou case vide : rien */
-l = alertes({ feuille:true, ofp:OFP_MIN, values:{ piste:'08L', fl:'350' }, auto:{ piste:1, fl:1 }, rev:{ piste:'08L', fl:'350' } });
+l = alertes({ feuille:true, ofp:OFP_MIN, values:{ piste:'08L', fl:'350' }, ofpVals:{ piste:1, fl:1 }, rev:{ piste:'08L', fl:'350' } });
 ok(!de(l, 'rev_ofp_piste').length && !de(l, 'rev_ofp_fl').length, 'feuille et OFP égaux : pas d\'alerte');
 l = alertes({ feuille:true, ofp:OFP_MIN, values:{}, rev:REV6 });
 egal(l.filter(a=> /^rev_ofp_/.test(a.regle)).length, 0, 'case vide : pas d\'alerte REV / OFP');
+l = alertes({ feuille:true, ofp:Object.assign({}, OFP_MIN, { origTransAlt:5000 }), values:{ trans:'6000' } });
+egal((de(l, 'transition_ofp')[0] || {}).gravite, 'info', 'transition différente de l\'OFP : info');
 
+/* plancher observe du type (§5.1) : Vref et Vapp de l'OFP relevees, une info */
+l = alertes({ feuille:false, ofp:Object.assign({}, OFP_MIN, { type:'CRJX', ldgCond:{ flap:'45', vref:128 }, ldg:{ hw:6 } }), values:{} });
+egal(de(l, 'plancher_type').map(a=> a.gravite+' '+a.champs[0].id).join(', '), 'info vref, info vapp', 'CRJX : Vref et Vapp relevées, deux infos');
+egal((de(l, 'plancher_type')[1] || {}).message, 'Vapp : 133 kt sur l\'OFP, relevée à 143 kt, plancher observé du CRJX dans IF (vol ANE1279 du 23/10/2026, §5.1).',
+     'plancher : message');
+l = alertes({ feuille:false, ofp:Object.assign({}, OFP_MIN, { ldgCond:{ flap:'FULL', vref:128 }, ldg:{ hw:6 } }), values:{} });
+egal(de(l, 'plancher_type').length, 0, 'A20N : aucun plancher observé, aucune info');
 l = alertes({ feuille:true, values:{ v1:'152', vr:'150', v2:'158', vref:'135', vapp:'160' } });
 egal((de(l, 'v1_vr_v2')[0] || {}).message, 'V1 152 / VR 150 / V2 158 : ordre incohérent.', 'V1 > VR : message');
 egal((de(l, 'v1_vr_v2')[0] || {}).gravite, 'bloquant', 'V1 > VR : bloquant');
@@ -117,7 +127,8 @@ ok(!de(l, 'bingo_mindiv').length && !de(l, 'lw_tow_trip').length, 'valeurs cohé
 l = alertes({ feuille:true, ofp:Object.assign({}, OFP_MIN, { origTransAlt:5000, tocTrackMag:239, airac:'2611',
   genere:'2026-11-28T10:00:00Z', depart:'2026-11-29T08:00:00Z' }),
   values:{ thrred:'4500', accel:'3000', trans:'6000', fl:'350' } });
-['reduction_acceleration','transition_ofp'].forEach(id=> egal((de(l, id)[0] || {}).gravite, 'avertissement', id));
+egal((de(l, 'reduction_acceleration')[0] || {}).gravite, 'avertissement', 'reduction_acceleration');
+egal((de(l, 'transition_ofp')[0] || {}).gravite, 'info', 'transition_ofp : case contre OFP, info');
 egal((de(l, 'niveau_parite')[0] || {}).gravite, 'info', 'FL350 impair au 239° : info');
 ok(/2611 de l'OFP ; cycle en vigueur : 2612/.test((de(l, 'airac_perime')[0] || {}).message), 'AIRAC 2611 périmé le 29/11/2026');
 egal((de(l, 'ofp_ancien')[0] || {}).gravite, 'info', 'OFP généré il y a 26 h : info');
@@ -194,32 +205,75 @@ function gabaritTextes(fichier, titre){
   egal(c.bloquant, 0, 'SK2801 chargée seule : aucune alerte bloquante');
   egal((de(la, 'coord_format')[0] || {}).gravite, 'info', 'SK2801 : « format 0911N/12434, sinon vide » en info, en attente de l\'OFP');
 
-  /* SK2801 chargee, OFP importe (DLH860, meme famille A320), Tout aligner :
-     plus aucun avertissement REV / OFP ; l'AIRAC reste un avertissement */
+  /* temps 2 sur la feuille SK2801 (§A.4) : l'OFP reecrit les cases qu'il
+     fournit, une saisie a la main faite avant l'import reste, la feuille
+     reste visible en badge « REV x » sous chaque case qui differe, et
+     aucune regle REV / OFP n'avertit ; l'AIRAC, si. */
+  const CLES_V = R.champsOnglet('valeurs').map(e=> e.id);
+  const ctxDe = (e, n)=> ({ values:e.values, auto:e.auto, ofpVals:e.ofpVals, rev:vals, ofp:n, feuille:true,
+    fmsFeuille:etat.s ? etat.s.rows : null, nonReconnues:etat.nonReconnues, sectionsAbsentes:etat.sectionsAbsentes });
+  const avantImport = ()=>{                 /* feuille chargee, puis ZFW tape a la main */
+    const e = { values:Object.assign({}, vals, { zfw:'62000' }), auto:Object.assign({}, auto), ofpVals:{} };
+    delete e.auto.zfw;
+    return e;
+  };
+  const temps2 = (n, d, nom)=>{
+    const ofpV = OFP.ofpValeurs(d);
+    const r = OFP.ofpFusionValeurs(avantImport(), ofpV, CLES_V, vals);
+    const cmp = OFP.ofpComparaisons(r, ofpV, vals);
+    const sousRev = Object.keys(cmp).filter(k=> cmp[k].src === 'REV');
+    const b = OFP.ofpBilan(r, ofpV, CLES_V, vals);
+    const la = alertes(ctxDe(r, n)), ro = la.filter(a=> /^(rev_ofp_|transition_ofp)/.test(a.regle));
+    console.log('  '+OFP.ofpBilanTexte(b));
+    console.log('  REV / OFP : '+ro.map(a=> a.regle.replace('rev_ofp_', '')+' '+a.gravite).join(', ')+
+                ' · '+A.ctrlCompte(la).bloquant+' bloquante(s), '+A.ctrlCompte(la).avertissement+' avertissement(s) · '+
+                la.filter(a=> a.gravite === 'avertissement').map(a=> a.regle).join(' '));
+    ok(Object.keys(ofpV).every(k=> ofpV[k] === null || k === 'zfw' || (r.values[k] === ofpV[k] && r.ofpVals[k])),
+       nom+' : chaque case fournie par l\'OFP porte sa valeur et le badge OFP, sauf la saisie');
+    ok(r.values.zfw === '62000' && !r.ofpVals.zfw && !r.auto.zfw, nom+' : saisie à la main préalable conservée');
+    ok(CLES_V.every(k=> ofpV[k] !== null || !vals[k] || (r.values[k] === String(vals[k]).trim() && r.auto[k])),
+       nom+' : cases non fournies par l\'OFP, valeur et badge REV');
+    egal(sousRev.length, b.revDiff.length, nom+' : un badge « REV x » par case OFP différente de la feuille');
+    ok(sousRev.length > 0 && sousRev.every(k=> cmp[k].v === String(vals[k]).trim()), nom+' : badges « REV x » à la valeur de la feuille');
+    ok(Object.keys(cmp).every(k=> (cmp[k].src === 'REV') === !!r.ofpVals[k]), nom+' : « REV x » sous les cases OFP seulement, « OFP x » sous les autres');
+    egal(ro.filter(a=> a.gravite !== 'info').length, 0, nom+' : aucun avertissement REV / OFP');
+    ok(ro.some(a=> /la feuille annonçait .+, OFP .+ retenu\.$/.test(a.message)), nom+' : infos « la feuille annonçait …, OFP … retenu »');
+    egal((de(la, 'airac_perime')[0] || {}).gravite, 'avertissement', nom+' : l\'AIRAC reste un avertissement');
+    return { r:r, la:la, b:b, sousRev:sousRev };
+  };
+
+  /* un OFP du meme vol, construit ici : aucun OFP SK2801 dans
+     exemples_simbrief/, et ce controle tourne aussi sur GitHub. Piste 12
+     et FL380 la ou la feuille dit 22R et FL360 */
+  console.log('· SK2801 chargée, OFP SK2801 construit (piste 12, FL380) importé');
+  const nSk = { v:1, callsign:'SAS2801', type:'A20N', orig:'EKCH', dest:'LPPT', altn:'LPFR', reg:'LN-RGN',
+    rwyDep:'12', rwyArr:'02', initAlt:38000, ci:25, pax:162, airline:'SAS', flightNumber:'2801',
+    origElev:17, origTransAlt:5000, destElev:374, destTransAlt:4000, destTransLvl:60,
+    cruiseMach:'0.78', climbProfile:'250/300/0.78', descentProfile:'0.78/290/250',
+    airac:'2611', genere:'2026-11-29T10:00:00Z', depart:'2026-11-29T12:30:00Z',
+    m:{ zfw:62500, ramp:11500, taxi:200, trip:7600, cont:380, altn:1500, reserve:1100, extra:720,
+        tow:73800, ldw:66200, cargo:1800, payload:15100 },
+    to:{ v1:141, vr:143, v2:147, flap:'1', thrust:'FLEX', flex:52, bleed:'ON', anti:'OFF', crs:124 },
+    ldgCond:{ flap:'FULL', vref:133 }, ldg:{ id:'02', ils:'109.10', crs:23, hw:9 } };
+  const sk = temps2(nSk, OFP.ofpDerive(nSk), 'SK2801 + OFP SK2801');
+  ok(String(vals.piste).trim() === '22R' && sk.r.values.piste === '12' && sk.r.ofpVals.piste, 'SK2801 : piste 22R de la feuille, 12 de l\'OFP retenu, badge OFP');
+  ok(Number(vals.fl) !== 380 && sk.r.values.fl === '380' && sk.r.ofpVals.fl, 'SK2801 : FL380 de l\'OFP retenu, badge OFP');
+  ok(['v1','vr','v2','vref','vapp'].every(k=> sk.r.ofpVals[k]) && sk.r.values.v1 === '141' && sk.r.values.vref === '133' && sk.r.values.vapp === '138',
+     'SK2801 : V1, VR, V2, Vref et Vapp de l\'OFP, badge OFP');
+  ok(sk.sousRev.indexOf('piste') >= 0 && sk.sousRev.indexOf('fl') >= 0, 'SK2801 : badges « REV 22R » et « REV 360 » sous la piste et le niveau');
+  egal((de(sk.la, 'rev_ofp_piste')[0] || {}).message, 'Piste départ : la feuille annonçait 22R, OFP 12 retenu.', 'SK2801 : info de la piste');
+
+  /* meme parcours avec l'OFP DLH860 des fixtures (un autre vol, meme famille) */
   const fx = path.join(RACINE, 'exemples_simbrief/DLH860_EDDM-LFMN_A20N_v2.json');
   if(!fs.existsSync(fx)){
-    console.log('· SK2801 + OFP + Tout aligner : fixture DLH860 absente (hors git), contrôle SAUTÉ');
+    console.log('· SK2801 + OFP DLH860 : fixture absente (hors git), contrôle SAUTÉ');
   }else{
-    console.log('· SK2801 chargée, OFP DLH860 importé, puis Tout aligner');
+    console.log('· SK2801 chargée, OFP DLH860 importé');
     const j = JSON.parse(fs.readFileSync(fx, 'utf8'));
     const n = OFP.ofpNormaliser(j), dd = OFP.ofpDerive(n);
     dd.pilotId = j.params.user_id;
-    const ofpV = OFP.ofpValeurs(dd), cles = R.champsOnglet('valeurs').map(e=> e.id);
-    const ctxDe = e=> ({ values:e.values, auto:e.auto, ofpVals:e.ofpVals, rev:vals, ofp:n, feuille:true,
-      fmsFeuille:etat.s ? etat.s.rows : null, nonReconnues:etat.nonReconnues, sectionsAbsentes:etat.sectionsAbsentes });
-    const importe = OFP.ofpFusionValeurs({ values:Object.assign({}, vals), auto:auto, ofpVals:{} }, ofpV, cles);
-    const avant = alertes(ctxDe(importe)).filter(a=> /^rev_ofp_/.test(a.regle));
-    console.log('  après import : '+avant.map(a=> a.regle.replace('rev_ofp_', '')+' '+a.gravite.slice(0, 5)).join(', '));
-    ok(avant.some(a=> a.gravite === 'avertissement'), 'après import, avant alignement : écarts REV / OFP en avertissement');
-    const aligne = OFP.ofpAligner(importe, ofpV, cles);
-    const apres = alertes(ctxDe(aligne));
-    const ro = apres.filter(a=> /^rev_ofp_/.test(a.regle));
-    console.log('  après Tout aligner : '+ro.map(a=> a.regle.replace('rev_ofp_', '')+' '+a.gravite).join(', ')+
-                ' · '+A.ctrlCompte(apres).bloquant+' bloquante(s)');
-    egal(ro.filter(a=> a.gravite !== 'info').length, 0, 'SK2801 + OFP + Tout aligner : aucun avertissement REV / OFP');
-    ok(ro.length > 0 && ro.every(a=> /la feuille REV annonçait .+, OFP .+ retenu\.$/.test(a.message)), 'après alignement : des infos « la feuille REV annonçait …, OFP … retenu »');
-    egal((de(apres, 'airac_perime')[0] || {}).gravite, 'avertissement', 'après alignement : l\'AIRAC reste un avertissement');
-    egal(A.ctrlCompte(apres).bloquant, 0, 'après alignement : aucune alerte bloquante');
+    const dl = temps2(n, dd, 'SK2801 + OFP DLH860');
+    egal(A.ctrlCompte(dl.la).bloquant, 0, 'SK2801 + OFP DLH860 : aucune alerte bloquante');
   }
 }
 

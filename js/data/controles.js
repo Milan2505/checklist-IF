@@ -17,7 +17,8 @@
                     qui en leve plusieurs ou dont les cases varient
    ctx : voir controleContexte (js/alertes.js) : values, auto, ofpVals,
    rev (valeurs lues dans la feuille), ofp (OFP normalise), vals (cases
-   que l'OFP fournit), famille, type, fms (lignes FMS du type), feuille,
+   que l'OFP fournit), releves (vitesses de l'OFP relevees au plancher
+   du type), famille, type, fms (lignes FMS du type), feuille,
    vol, nonReconnues, sectionsAbsentes, sectionFms, maintenant.
 ------------------------------------------------------------
    REGLE DE FORMAT SUR UNE LIGNE FMS : toujours par ctrlFmsCellule.
@@ -95,28 +96,36 @@ const CONTROLES = [
     message: (v, ctx)=> 'Type '+ctx.type+' inconnu de js/data/fms_types.js : FMS à choisir à la main.' },
 
   /* ---------- coherence feuille REV / OFP ----------
-     Calculee sur la valeur ACTUELLE de la case. Si elle porte deja celle
-     de l'OFP (badge OFP, clic sur le badge ou Tout aligner), plus
-     d'avertissement : au plus une info qui rappelle ce que la feuille
-     annoncait. Sinon, avertissement, avec la valeur de la case et sa
-     source face a celle de l'OFP. */
+     Toujours des infos (§A.4) : a l'import, l'OFP gagne d'office (ofp.js) ;
+     un ecart restant est un choix du pilote, saisie a la main ou valeur
+     REV retablie par son badge. Calculee sur la valeur ACTUELLE de la
+     case : si elle porte celle de l'OFP, l'info rappelle ce que la feuille
+     annoncait ; sinon, elle donne la valeur de la case, sa source, et
+     celle de l'OFP. */
   ...[['piste','Piste départ'], ['arrpiste','Piste arrivée'], ['degag','Dégagement'], ['fl','Niveau de croisière'],
       ['type','Type d\'avion'], ['immat','Immatriculation']].map(([k, nom])=>({
-    id:'rev_ofp_'+k, gravite:'avertissement',
+    id:'rev_ofp_'+k, gravite:'info',
     alertes: ctx=>{
       const meme = (a, b)=> String(a).replace(/\s+/g, '').toUpperCase() === String(b).replace(/\s+/g, '').toUpperCase();
       const ofp = ctx.vals[k], rev = ctx.rev[k], actuel = String(ctx.values[k] == null ? '' : ctx.values[k]).trim();
       if(!ofp || !actuel) return [];
       if(meme(actuel, ofp))
         return rev && !meme(rev, ofp)
-          ? [{ gravite:'info', message: nom+' : la feuille REV annonçait '+rev+', OFP '+ofp+' retenu.', champs:[k] }] : [];
+          ? [{ message: nom+' : la feuille annonçait '+rev+', OFP '+ofp+' retenu.', champs:[k] }] : [];
       const src = ctx.source(k);
-      return [{ message: nom+' : '+actuel+(src === 'REV' ? ' sur la feuille REV' : src === 'manuel' ? ' saisi à la main' : ' dans la case')+
+      return [{ message: nom+' : '+actuel+(src === 'REV' ? ' de la feuille REV gardé' : src === 'manuel' ? ' saisi à la main' : ' dans la case')+
         ', '+ofp+' sur l\'OFP.', champs:[k] }];
     }
   })),
 
   /* ---------- vitesses ---------- */
+  /* §A.4, exception au temps 2 : Vref et Vapp de l'OFP sous le plancher
+     observe du type, relevees par ofpDerive (data/planchers_types.js) */
+  { id:'plancher_type', gravite:'info',
+    alertes: ctx=> (ctx.releves || []).map(r=>({
+      message: (r.cle === 'vref' ? 'Vref' : 'Vapp')+' : '+r.ofp+' kt sur l\'OFP, relevée à '+r.plancher+
+        ' kt, plancher observé du '+r.type+' dans IF ('+r.origine+', §5.1).',
+      champs:[r.cle] })) },
   { id:'v1_vr_v2', gravite:'bloquant', champs:['v1','vr','v2'],
     si: (ctx, v)=> v.v1 !== null && v.vr !== null && v.v2 !== null,
     test: v=> !(v.v1 <= v.vr && v.vr <= v.v2),
@@ -155,7 +164,9 @@ const CONTROLES = [
     si: (ctx, v)=> v.thrred !== null && v.accel !== null,
     test: v=> v.thrred >= v.accel,
     message: v=> 'Réduction '+v.thrred+' ft au-dessus de l\'accélération '+v.accel+' ft.' },
-  { id:'transition_ofp', gravite:'avertissement', champs:['trans'],
+  /* case contre OFP : info, comme la coherence REV / OFP (l'OFP a gagne a
+     l'import, un ecart restant est un choix du pilote) */
+  { id:'transition_ofp', gravite:'info', champs:['trans'],
     si: (ctx, v)=> v.trans !== null && !!(ctx.ofp && ctx.ofp.origTransAlt),
     test: (v, ctx)=> v.trans !== ctx.ofp.origTransAlt,
     message: (v, ctx)=> 'Transition '+v.trans+' ft ; l\'OFP donne '+ctx.ofp.origTransAlt+' ft pour '+(ctx.ofp.orig || 'le départ')+'.' },

@@ -10,7 +10,7 @@
    formats, lignes, export) se chargent aussi sous Node, pour
    tests/ofp_decode.test.js ; la partie navigateur ne s'execute que si
    la page est la.
-   Depend de : data/ofp_map.js ; dans la page, state.js, dom.js,
+   Depend de : data/ofp_map.js, data/planchers_types.js ; dans la page, state.js, dom.js,
    render.js (esc), ui.js (toast), fms.js (saisieFms, FMS_SECTION,
    fmsTypeVol), fmsairbus.js (FA_SECTION), briefing.js (paintBadge) ;
    data/fms_types.js (FMS_TYPES, fmsFamille) pour le choix de la table.
@@ -315,6 +315,9 @@ function ofpRoute(route, sid, star){
    'vide', ou null (donnee absente : NIL). undefined pour APPR sans ILS :
    la ligne se replie sur la feuille.
 ------------------------------------------------------------ */
+function ofpPlancherType(type){
+  return (typeof plancherType !== 'undefined' ? plancherType : require('./data/planchers_types.js').plancherType)(type);
+}
 function ofpDerive(n){
   const F = OFP_FMT, m = n.m || {}, to = n.to, ld = n.ldg, lc = n.ldgCond;
   const d = {
@@ -360,6 +363,17 @@ function ofpDerive(n){
     const hw = ld && ld.hw !== null ? ld.hw : 0;
     d.vapp = String(Math.round(lc.vref) + Math.min(15, Math.max(5, Math.round(hw / 3))));
   }else d.vapp = null;
+  /* §A.4, exception au temps 2 : Vref et Vapp ne descendent jamais sous le
+     plancher observe du type (data/planchers_types.js, §5.1) ; la valeur
+     de l'OFP est relevee, et d.releves le garde pour l'onglet ALERTES.
+     L'OFP ne donne pas de Plancher finale : la feuille REV le porte. */
+  d.releves = [];
+  const pl = ofpPlancherType(n.type);
+  if(pl) ['vref', 'vapp'].forEach(k=>{
+    if(d[k] === null || d[k] === undefined || !pl[k] || Number(d[k]) >= pl[k]) return;
+    d.releves.push({ cle:k, ofp:d[k], plancher:String(pl[k]), type:String(n.type).toUpperCase(), origine:pl.origine });
+    d[k] = String(pl[k]);
+  });
   /* paliers ; aucun : niveau de croisiere pose sur le TOC */
   d.altCstr = d.steps && d.steps !== 'vide' ? d.steps : (d.crzFl ? 'TOC '+d.crzFl : null);
   const r = ofpRoute(n.route, n.sid, n.star);
@@ -409,18 +423,21 @@ function ofpDerive(n){
 }
 
 /* ------------------------------------------------------------
-   PANNEAU VALEURS DU VOL : REMPLISSAGE EN DEUX TEMPS
-   Temps 1, la feuille REV ; temps 2, l'OFP remplit le reste.
-   Fonctions pures, testees sous Node. Une case :
-   - vide, ou venue d'un OFP precedent : remplie par l'OFP ;
-   - reprise de la feuille REV : conservee ;
-   - saisie a la main : conservee ;
-   - non fournie par cet OFP : jamais touchee, sauf le reste d'un OFP
-     precedent, qui serait la valeur d'un autre vol : effacee.
-   Une case conservee dont l'OFP differe porte un badge de comparaison.
-   Marque ofpVals : 1, remplie faute de valeur REV (une feuille chargee
-   ensuite la remplace, la REV prime) ; 2, OFP choisi a la place de la
-   REV par le badge ou par Tout aligner (rien ne l'ecrase).
+   PANNEAU VALEURS DU VOL : REMPLISSAGE EN DEUX TEMPS (§A.4 du dossier)
+   Temps 1, la feuille REV ; temps 2, les cases se reecrivent sur l'OFP.
+   Fonctions pures, testees sous Node. A l'import, une case :
+   - que l'OFP fournit : prend la valeur OFP, qu'elle vienne de la
+     feuille REV, d'un OFP precedent, ou qu'elle soit vide ; badge OFP ;
+   - saisie a la main : conservee, elle prime sur l'OFP ;
+   - que l'OFP ne fournit pas : garde la valeur REV, badge REV ; le
+     reste d'un OFP precedent, qui serait la valeur d'un autre vol,
+     reprend la valeur de la feuille, ou s'efface.
+   Badges de comparaison sous la case : « REV 22R » sous une case OFP
+   dont la feuille annoncait autre chose (un clic retablit la REV),
+   « OFP 12 » sous une case REV ou saisie dont l'OFP differe (un clic
+   reprend l'OFP). rev : valeurs lues dans la feuille (revValeurs).
+   Marque ofpVals : valeur de l'OFP ; une feuille rechargee ne
+   l'ecrase pas (fillFrom, alert.js).
 ------------------------------------------------------------ */
 const ofpBrin = x=> String(x == null ? '' : x).trim();
 function ofpMemeValeur(a, b){
@@ -442,76 +459,92 @@ function ofpCopie(etat){
   return { values:Object.assign({}, etat.values), auto:Object.assign({}, etat.auto),
            ofpVals:Object.assign({}, etat.ofpVals) };
 }
-function ofpFusionValeurs(etat, vals, cles){
+const ofpSaisie = (etat, k)=> !!ofpBrin(etat.values[k]) && !(etat.auto && etat.auto[k]) &&
+                               !(etat.ofpVals && etat.ofpVals[k]);
+function ofpFusionValeurs(etat, vals, cles, rev){
   const r = ofpCopie(etat);
+  rev = rev || {};
   r.remplis = []; r.effaces = [];
   cles.forEach(k=>{
     const v = vals[k] === undefined ? null : vals[k];
+    if(ofpSaisie(r, k)) return;                    /* saisie a la main : elle prime */
     if(v === null){
-      if(r.ofpVals[k]){ delete r.values[k]; delete r.ofpVals[k]; r.effaces.push(k); }
+      if(!r.ofpVals[k]) return;                    /* REV ou vide, non fourni : intact */
+      delete r.ofpVals[k];                         /* reste d'un OFP precedent */
+      const f = ofpBrin(rev[k]);
+      if(f){ r.values[k] = f; r.auto[k] = 1; } else delete r.values[k];
+      r.effaces.push(k);
       return;
     }
-    if(r.ofpVals[k] || !ofpBrin(r.values[k])){
-      r.values[k] = v; delete r.auto[k];
-      r.ofpVals[k] = r.ofpVals[k] === 2 ? 2 : 1;
-      r.remplis.push(k);
-    }                                              /* sinon : REV ou saisie, conservee */
+    r.values[k] = v; delete r.auto[k]; r.ofpVals[k] = 1;
+    r.remplis.push(k);
   });
   return r;
 }
-/* cases conservees (REV ou saisie) dont la valeur differe de l'OFP :
-   { cle: valeur OFP }, pour le badge de comparaison */
-function ofpComparaisons(etat, vals){
+/* badges de comparaison : { cle: { src, v } }. src 'REV' sous une case
+   OFP dont la feuille differe ; src 'OFP' sous une case REV ou saisie
+   dont l'OFP differe */
+function ofpComparaisons(etat, vals, rev){
   const out = {};
+  rev = rev || {};
   Object.keys(vals).forEach(k=>{
     const v = vals[k], actuel = ofpBrin(etat.values[k]);
-    if(v === null || !actuel || (etat.ofpVals && etat.ofpVals[k])) return;
-    if(!ofpMemeValeur(actuel, v)) out[k] = v;
+    if(v === null || !actuel) return;
+    if(etat.ofpVals && etat.ofpVals[k]){
+      const f = ofpBrin(rev[k]);
+      if(f && !ofpMemeValeur(f, actuel)) out[k] = { src:'REV', v:f };
+    }else if(!ofpMemeValeur(actuel, v)) out[k] = { src:'OFP', v:v };
   });
   return out;
 }
-/* bilan de l'etat courant : il suit les clics sur les badges */
-function ofpBilan(etat, vals, cles){
-  const b = { remplis:[], rev:[], revDiff:[], manuels:[], nonFournis:[] };
-  const cmp = ofpComparaisons(etat, vals);
+/* bilan de l'etat courant : il suit les clics sur les badges. remplis :
+   cases OFP, dont revDiff differentes de la feuille ; rev : REV que
+   l'OFP ne fournit pas ; revRetablis : REV gardees la ou l'OFP fournit
+   une valeur (badge « REV x » touche, ou vol enregistre avant la v56,
+   quand la REV primait) ; vides : ni valeur, ni OFP */
+function ofpBilan(etat, vals, cles, rev){
+  const b = { remplis:[], revDiff:[], manuels:[], rev:[], revRetablis:[], vides:[],
+              feuille: !!rev && Object.keys(rev).length > 0 };
+  const cmp = ofpComparaisons(etat, vals, rev);
   cles.forEach(k=>{
-    const v = vals[k] === undefined ? null : vals[k], actuel = ofpBrin(etat.values[k]);
-    if(etat.ofpVals && etat.ofpVals[k] && actuel){ b.remplis.push(k); return; }
-    if(v === null){ b.nonFournis.push(k); return; }
-    if(!actuel) return;                            /* videe a la main apres l'import */
-    if(etat.auto && etat.auto[k]){ b.rev.push(k); if(k in cmp) b.revDiff.push(k); }
-    else b.manuels.push(k);
+    const v = vals[k] === undefined ? null : vals[k];
+    if(!ofpBrin(etat.values[k])){ if(v === null) b.vides.push(k); return; }
+    if(etat.ofpVals && etat.ofpVals[k]){ b.remplis.push(k); if(cmp[k]) b.revDiff.push(k); return; }
+    if(etat.auto && etat.auto[k]){ (v === null ? b.rev : b.revRetablis).push(k); return; }
+    b.manuels.push(k);
   });
   return b;
 }
+/* « 47 remplis par l'OFP dont 28 différents de la feuille REV, 0 manuel,
+   17 REV conservés (non fournis par SimBrief) » */
 function ofpBilanTexte(b, conflit){
   const p = (n, s, pl)=> n+' '+(n > 1 ? pl : s);
-  return 'VALEURS DU VOL : '+p(b.remplis.length, 'rempli', 'remplis')+' par l\'OFP, '+
-    b.rev.length+' REV '+(b.rev.length > 1 ? 'conservés' : 'conservé')+' dont '+
-    p(b.revDiff.length, 'différent', 'différents')+' de l\'OFP, '+
-    p(b.manuels.length, 'manuel', 'manuels')+', '+p(b.nonFournis.length, 'non fourni', 'non fournis')+
+  return 'VALEURS DU VOL : '+p(b.remplis.length, 'rempli', 'remplis')+' par l\'OFP'+
+    (b.feuille ? ' dont '+p(b.revDiff.length, 'différent', 'différents')+' de la feuille REV' : '')+
+    ', '+p(b.manuels.length, 'manuel', 'manuels')+
+    (b.revRetablis.length ? ', '+b.revRetablis.length+' REV '+(b.revRetablis.length > 1 ? 'préférés' : 'préféré')+' à l\'OFP' : '')+
+    (b.feuille ? ', '+b.rev.length+' REV '+(b.rev.length > 1 ? 'conservés' : 'conservé')+' (non fournis par SimBrief)' : '')+
+    (b.vides.length ? ', '+p(b.vides.length, 'case vide', 'cases vides') : '')+
     (conflit ? ' · '+conflit : '');
 }
-/* Tout aligner sur l'OFP : chaque valeur REV que l'OFP fournit devient
-   la sienne (marque 2) ; les saisies a la main restent */
-function ofpAligner(etat, vals, cles){
-  const r = ofpCopie(etat);
-  r.changes = [];
-  cles.forEach(k=>{
-    const v = vals[k] === undefined ? null : vals[k];
-    if(v === null || !r.auto[k] || !ofpBrin(r.values[k])) return;
-    r.values[k] = v; delete r.auto[k]; r.ofpVals[k] = 2;
-    r.changes.push(k);
-  });
-  return r;
-}
-/* clic sur un badge de comparaison : une case reprend la valeur de l'OFP */
+/* badge « OFP 12 » : la case reprend la valeur de l'OFP */
 function ofpReprendre(etat, vals, k){
   const r = ofpCopie(etat);
   r.changes = [];
   const v = vals[k] === undefined ? null : vals[k];
   if(v === null) return r;
-  r.values[k] = v; delete r.auto[k]; r.ofpVals[k] = 2;
+  r.values[k] = v; delete r.auto[k]; r.ofpVals[k] = 1;
+  r.changes.push(k);
+  return r;
+}
+/* badge « REV 22R » : la case retrouve la valeur de la feuille (choix du
+   pilote, cas rare) ; badge REV, et « OFP 12 » dessous pour revenir */
+function ofpRetablir(etat, rev, k){
+  const r = ofpCopie(etat);
+  r.changes = [];
+  const f = ofpBrin((rev || {})[k]);
+  if(!f) return r;
+  r.values[k] = f; r.auto[k] = 1; delete r.ofpVals[k];
   r.changes.push(k);
   return r;
 }
@@ -625,7 +658,7 @@ if(typeof module !== 'undefined' && module.exports){
   module.exports = { ofpNum, ofpFixes, ofpAltn, ofpNormaliser, ofpValide, ofpDerive, ofpRoute, ofpMetar,
                      ofpTable, ofpLignes, ofpCellule, ofpCle, ofpSection, ofpNomFichier, OFP_FMT, OFP_VERSION,
                      ofpMinutes, ofpMach, ofpValeurs, ofpFusionValeurs, ofpComparaisons, ofpBilan,
-                     ofpBilanTexte, ofpAligner, ofpReprendre, ofpAffiche };
+                     ofpBilanTexte, ofpReprendre, ofpRetablir, ofpAffiche };
 }
 
 /* ============================================================
@@ -665,11 +698,13 @@ function ofpAdopter(j){
    VALEURS DU VOL : meme chemin qu'une saisie, pour que la sauvegarde
    locale reste coherente. state.ofpVals marque les cases venues de
    l'OFP : badge OFP, retire des que la case est modifiee (values.js).
-   fillFrom (alert.js) laisse une feuille rechargee remplacer une case
-   de marque 1, jamais une case de marque 2 ni une saisie.
+   fillFrom (alert.js) ne laisse une feuille rechargee remplacer ni une
+   case de l'OFP, ni une saisie.
 ------------------------------------------------------------ */
 const ofpCles = ()=> FIELDS.map(f=> f[0]);
 function ofpEtat(){ return { values:state.values, auto:state.auto, ofpVals:state.ofpVals || {} }; }
+/* valeurs lues dans la feuille chargee (extract.js), pour les badges REV */
+function ofpRev(){ return state.sheet && typeof revValeurs !== 'undefined' ? revValeurs : {}; }
 
 /* valeurs OFP du panneau, recalculees seulement quand l'OFP change */
 let ofpValsCache = { ofp:null, vals:null };
@@ -688,10 +723,12 @@ function ofpAppliquer(r, cles){
     const v = state.values[k] || '';
     inp.value = v;
     const c = inp.parentElement.classList;
-    c.remove('auto', 'unresolved');
+    c.remove('unresolved');
     c.toggle('nil', estNil(v));
     c.toggle('ofp', !!state.ofpVals[k]);
+    c.toggle('auto', !state.ofpVals[k] && !!state.auto[k] && !!v.trim());
     if(state.ofpVals[k]) inp.title = 'Valeur importée de l\'OFP SimBrief';
+    else if(c.contains('auto')) inp.title = 'Valeur reprise de la feuille REV';
     else inp.removeAttribute('title');
   });
   refreshValues();                 /* badges de comparaison et bilan (ofpPaintValeurs) */
@@ -699,16 +736,16 @@ function ofpAppliquer(r, cles){
 }
 
 function ofpRemplirValeurs(d){
-  const r = ofpFusionValeurs(ofpEtat(), ofpValeurs(d), ofpCles());
+  const r = ofpFusionValeurs(ofpEtat(), ofpValeurs(d), ofpCles(), ofpRev());
   ofpAppliquer(r, r.remplis.concat(r.effaces));
   return r;
 }
 
-/* badges de comparaison « OFP 82 881 » et ligne de bilan ; appele par
-   refreshValues (render.js) a chaque changement de valeur */
+/* badges de comparaison « REV 22R » et « OFP 82 881 », et ligne de bilan ;
+   appele par refreshValues (render.js) a chaque changement de valeur */
 function ofpPaintValeurs(){
-  const vals = ofpValsCourantes();
-  const cmp = vals ? ofpComparaisons(ofpEtat(), vals) : {};
+  const vals = ofpValsCourantes(), rev = ofpRev();
+  const cmp = vals ? ofpComparaisons(ofpEtat(), vals, rev) : {};
   ofpCles().forEach(k=>{
     const inp = document.getElementById('f-'+k);
     if(!inp) return;
@@ -718,40 +755,34 @@ function ofpPaintValeurs(){
     if(!b){
       b = document.createElement('button');
       b.type = 'button';
-      b.className = 'fld-cmp';
       b.setAttribute('data-cle', k);
-      b.title = 'Valeur calculée par SimBrief : toucher pour la reprendre';
       fld.appendChild(b);
     }
-    b.textContent = 'OFP '+ofpAffiche(k, cmp[k]);
+    const r = cmp[k].src === 'REV';
+    b.className = 'fld-cmp'+(r ? ' rev' : '');
+    b.setAttribute('data-src', cmp[k].src);
+    b.title = r ? 'Valeur annoncée par la feuille REV : toucher pour la rétablir'
+                : 'Valeur calculée par SimBrief : toucher pour la reprendre';
+    b.textContent = cmp[k].src+' '+ofpAffiche(k, cmp[k].v);
   });
   if(!vals){ el.ofpBilan.hidden = true; el.ofpBilan.textContent = ''; return; }
-  const b = ofpBilan(ofpEtat(), vals, ofpCles());
+  const b = ofpBilan(ofpEtat(), vals, ofpCles(), rev);
   const t = fmsTypeVol();
   const conflit = t.conflit ? 'type '+t.feuille+' sur la feuille, '+t.ofp+' sur l\'OFP : FMS choisi sur l\'OFP' : '';
-  el.ofpBilan.innerHTML = esc(ofpBilanTexte(b, conflit))+
-    (b.revDiff.length ? ' <button type="button" class="ofp-aligner" data-ofp-aligner>Tout aligner sur l\'OFP</button>' : '');
+  el.ofpBilan.textContent = ofpBilanTexte(b, conflit);
   el.ofpBilan.hidden = false;
 }
 
+/* clic sur un badge : « OFP x » reprend l'OFP, « REV x » retablit la feuille */
 function ofpClicComparaison(e){
   const b = e.target && e.target.closest ? e.target.closest('.fld-cmp') : null;
   const vals = ofpValsCourantes();
   if(!b || !vals) return;
-  const r = ofpReprendre(ofpEtat(), vals, b.getAttribute('data-cle'));
+  const k = b.getAttribute('data-cle'), rev = b.getAttribute('data-src') === 'REV';
+  const r = rev ? ofpRetablir(ofpEtat(), ofpRev(), k) : ofpReprendre(ofpEtat(), vals, k);
   ofpAppliquer(r, r.changes);
   save();
-  diagAction('reprendre la valeur OFP de '+b.getAttribute('data-cle'));
-}
-function ofpClicAligner(e){
-  const b = e.target && e.target.closest ? e.target.closest('[data-ofp-aligner]') : null;
-  const vals = ofpValsCourantes();
-  if(!b || !vals) return;
-  const r = ofpAligner(ofpEtat(), vals, ofpCles());
-  ofpAppliquer(r, r.changes);
-  save();
-  diagAction('aligner sur l\'OFP ('+r.changes.length+' case'+(r.changes.length > 1 ? 's' : '')+')');
-  toast(r.changes.length+' valeur'+(r.changes.length > 1 ? 's' : '')+' REV alignée'+(r.changes.length > 1 ? 's' : '')+' sur l\'OFP');
+  diagAction((rev ? 'rétablir la valeur REV de ' : 'reprendre la valeur OFP de ')+k);
 }
 
 /* bouton « Remplir le reste avec l'OFP » : une feuille REV chargee, aucun
@@ -888,5 +919,4 @@ if(typeof document !== 'undefined' && typeof el !== 'undefined' && el.btnOfp){
   el.fmsVol.addEventListener('click', ofpExportClic);
   el.fmsAirbusVol.addEventListener('click', ofpExportClic);
   el.valGrid.addEventListener('click', ofpClicComparaison);
-  el.ofpBilan.addEventListener('click', ofpClicAligner);
 }

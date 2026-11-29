@@ -336,56 +336,85 @@ Object.keys(ATTENDU_V).forEach(k=>{
 });
 
 /* ------------------------------------------------------------
-   7 · REMPLISSAGE EN DEUX TEMPS : REV PUIS OFP
-   Valeurs OFP ecrites ici, sans fixture : ces controles tournent aussi
-   sur GitHub, ou exemples_simbrief/ est absent.
+   7 · REMPLISSAGE EN DEUX TEMPS : AU TEMPS 2, L'OFP REECRIT LES CASES
+   (§A.4 du dossier). Valeurs OFP ecrites ici, sans fixture : ces
+   controles tournent aussi sur GitHub, ou exemples_simbrief/ est absent.
 ------------------------------------------------------------ */
-console.log('· remplissage en deux temps (REV puis OFP)');
+console.log('· remplissage en deux temps (au temps 2, l\'OFP réécrit les cases REV)');
 {
   const v = { type:'A20N', pax:'166', zfw:'61657', immat:'N251SB', degag:'LFML', v1:'162', fl:'350', bloc:'82881' };
+  const rev = { pax:'150', degag:'LFML', type:'A20N', portedep:'B12', eobt:'1150', piste:'26R' };  /* feuille REV */
   const avant = {
     values:{ zfw:'60000', immat:'OLD1',                        /* saisies a la main */
              pax:'150', degag:'LFML', type:'A20N', portedep:'B12',  /* feuille REV */
-             v1:'150', selcal:'ABCD' },                        /* OFP precedent */
+             v1:'150', selcal:'ABCD', eobt:'1200' },           /* OFP precedent */
     auto:{ pax:1, degag:1, type:1, portedep:1 },
-    ofpVals:{ v1:1, selcal:1 }
+    ofpVals:{ v1:1, selcal:1, eobt:1 }
   };
-  const r = OFP.ofpFusionValeurs(avant, v, CLES);
-  egal(r.values.pax, '150', 'case REV conservée, même si l\'OFP diffère');
-  ok(r.auto.pax === 1 && !r.ofpVals.pax, 'case REV conservée : reste une reprise de la feuille, sans badge OFP');
-  egal(r.values.zfw, '60000', 'saisie manuelle conservée');
+  const r = OFP.ofpFusionValeurs(avant, v, CLES, rev);
+  egal(r.values.pax, '166', 'case REV que l\'OFP fournit : prend la valeur OFP');
+  ok(r.ofpVals.pax === 1 && !r.auto.pax, 'case REV réécrite : badge OFP, plus une reprise de la feuille');
+  ok(r.values.degag === 'LFML' && r.ofpVals.degag === 1, 'case REV égale à l\'OFP : badge OFP aussi');
+  egal(r.values.zfw, '60000', 'saisie manuelle conservée, prioritaire sur l\'OFP');
+  ok(!r.ofpVals.zfw && !r.auto.zfw, 'saisie manuelle : ni badge OFP, ni REV');
   egal(r.values.fl, '350', 'case vide remplie par l\'OFP');
-  ok(r.ofpVals.fl === 1, 'case vide remplie : badge OFP (marque 1)');
-  egal(r.values.bloc, '82881', 'case vide remplie (bloc)');
+  ok(r.ofpVals.fl === 1, 'case vide remplie : badge OFP');
   egal(r.values.v1, '162', 'valeur d\'un OFP précédent remplacée');
-  egal(r.values.selcal, undefined, 'valeur d\'un OFP précédent que cet OFP ne fournit plus : effacée');
-  egal(r.values.portedep, 'B12', 'champ non fourni par SimBrief : intact');
+  egal(r.values.selcal, undefined, 'valeur d\'un OFP précédent que cet OFP ne fournit plus, absente de la feuille : effacée');
+  ok(r.values.eobt === '1150' && r.auto.eobt === 1 && !r.ofpVals.eobt, 'valeur d\'un OFP précédent que cet OFP ne fournit plus : la feuille la reprend, badge REV');
+  ok(r.values.portedep === 'B12' && r.auto.portedep === 1, 'case REV que l\'OFP ne fournit pas : garde la valeur REV, badge REV');
   ok(avant.values.pax === '150' && avant.ofpVals.selcal === 1 && !avant.values.fl, 'fusion sans effet sur l\'état reçu');
-  egal(r.remplis.slice().sort().join(' '), 'bloc fl v1', 'cases remplies');
+  egal(r.remplis.slice().sort().join(' '), 'bloc degag fl pax type v1', 'cases remplies par l\'OFP');
+  egal(r.effaces.slice().sort().join(' '), 'eobt selcal', 'restes de l\'OFP précédent');
 
-  const cmp = OFP.ofpComparaisons(r, v);
-  egal(Object.keys(cmp).sort().join(' '), 'immat pax zfw', 'badges de comparaison : REV et saisies qui diffèrent de l\'OFP');
-  egal(cmp.pax, '166', 'badge de comparaison : valeur OFP de la case REV');
+  const cmp = OFP.ofpComparaisons(r, v, rev);
+  egal(Object.keys(cmp).sort().join(' '), 'immat pax zfw', 'badges de comparaison : OFP différent de la feuille, saisies différentes de l\'OFP');
+  ok(cmp.pax.src === 'REV' && cmp.pax.v === '150', 'badge « REV 150 » sous la case OFP dont la feuille diffère');
+  ok(cmp.zfw.src === 'OFP' && cmp.zfw.v === '61657', 'badge « OFP 61657 » sous la saisie qui diffère de l\'OFP');
   ok(!('degag' in cmp) && !('type' in cmp), 'pas de badge quand la REV égale l\'OFP');
+  ok(!('portedep' in cmp), 'pas de badge sur une case que l\'OFP ne fournit pas');
   egal(OFP.ofpAffiche('bloc', '82881'), '82 881', 'badge : « OFP 82 881 », espace des milliers sur une masse');
   egal(OFP.ofpAffiche('eobt', '1150'), '1150', 'badge : pas d\'espace hors masse');
 
-  const b = OFP.ofpBilan(r, v, CLES);
-  egal(b.remplis.length + b.rev.length + b.manuels.length + b.nonFournis.length, CLES.length, 'bilan : chaque case comptée une fois');
-  egal(OFP.ofpBilanTexte(b), 'VALEURS DU VOL : 3 remplis par l\'OFP, 3 REV conservés dont 1 différent de l\'OFP, 2 manuels, 56 non fournis',
-       'ligne de bilan');
+  const b = OFP.ofpBilan(r, v, CLES, rev);
+  egal(b.remplis.length + b.rev.length + b.revRetablis.length + b.manuels.length + b.vides.length, CLES.length,
+       'bilan : chaque case comptée une fois');
+  egal(OFP.ofpBilanTexte(b), 'VALEURS DU VOL : 6 remplis par l\'OFP dont 1 différent de la feuille REV, 2 manuels, '+
+       '2 REV conservés (non fournis par SimBrief), '+(CLES.length - 10)+' cases vides', 'ligne de bilan');
   ok(/ · type A20N sur la feuille/.test(OFP.ofpBilanTexte(b, 'type A20N sur la feuille, A388 sur l\'OFP : FMS choisi sur l\'OFP')),
      'bilan : le conflit de type s\'ajoute');
+  const sans = OFP.ofpBilan(OFP.ofpFusionValeurs({ values:{}, auto:{}, ofpVals:{} }, v, CLES, {}), v, CLES, {});
+  egal(OFP.ofpBilanTexte(sans), 'VALEURS DU VOL : 8 remplis par l\'OFP, 0 manuel, '+(CLES.length - 8)+' cases vides',
+       'bilan sans feuille : ni « dont … de la feuille REV », ni REV conservés');
 
-  const un = OFP.ofpReprendre(r, v, 'pax');
-  ok(un.values.pax === '166' && un.ofpVals.pax === 2 && !un.auto.pax, 'clic sur le badge : la case prend la valeur OFP (marque 2)');
-  const al = OFP.ofpAligner(r, v, CLES);
-  egal(al.changes.slice().sort().join(' '), 'degag pax type', 'Tout aligner : toutes les valeurs REV fournies par l\'OFP');
-  ok(al.values.zfw === '60000' && al.values.immat === 'OLD1', 'Tout aligner : les saisies restent');
-  ok(al.values.portedep === 'B12' && al.auto.portedep === 1, 'Tout aligner : une REV que l\'OFP ne fournit pas reste');
-  const re = OFP.ofpFusionValeurs(al, Object.assign({}, v, { pax:'170' }), CLES);
-  ok(re.values.pax === '170' && re.ofpVals.pax === 2, 'nouvel import : une case alignée suit l\'OFP et garde la marque 2');
+  /* badge « REV 150 » : la feuille revient, badge REV, et « OFP 166 » dessous */
+  const re = OFP.ofpRetablir(r, rev, 'pax');
+  ok(re.values.pax === '150' && re.auto.pax === 1 && !re.ofpVals.pax, 'clic sur « REV 150 » : valeur REV rétablie, badge REV');
+  const cre = OFP.ofpComparaisons(re, v, rev);
+  ok(cre.pax && cre.pax.src === 'OFP' && cre.pax.v === '166', 'REV rétablie : badge « OFP 166 » dessous pour revenir');
+  ok(/1 REV préféré à l'OFP/.test(OFP.ofpBilanTexte(OFP.ofpBilan(re, v, CLES, rev))), 'bilan : la REV rétablie est comptée à part');
+  egal(OFP.ofpRetablir(r, rev, 'fl').changes.length, 0, 'pas de valeur REV : rien à rétablir');
+  const un = OFP.ofpReprendre(re, v, 'pax');
+  ok(un.values.pax === '166' && un.ofpVals.pax === 1 && !un.auto.pax, 'clic sur « OFP 166 » : la case reprend la valeur OFP');
+  const re2 = OFP.ofpFusionValeurs(re, Object.assign({}, v, { pax:'170' }), CLES, rev);
+  ok(re2.values.pax === '170' && re2.ofpVals.pax === 1, 'nouvel import : la REV rétablie cède à l\'OFP, comme toute case REV');
+  ok(re2.values.zfw === '60000', 'nouvel import : la saisie reste');
+  const vieux = OFP.ofpFusionValeurs({ values:{ pax:'170' }, auto:{}, ofpVals:{ pax:2 } }, v, CLES, rev);
+  ok(vieux.values.pax === '166' && vieux.ofpVals.pax === 1, 'marque 2 d\'une version précédente : traitée comme une case OFP');
 
+  /* §A.4 et §5.1 : Vref et Vapp de l'OFP relevees au plancher observe du type */
+  const P = require(path.join(RACINE, 'js/data/planchers_types.js'));
+  ok(P.plancherType('crjx') && P.plancherType('CRJX').vapp === 143 && P.plancherType('A20N') === null, 'planchers : CRJX seul, casse indifférente');
+  const crj = { v:1, type:'CRJX', m:{}, ldgCond:{ flap:'45', vref:128 }, ldg:{ hw:6 } };
+  const dc = OFP.ofpDerive(crj);
+  ok(dc.vref === '138' && dc.vapp === '143', 'CRJX : Vref 128 et Vapp 133 de l\'OFP relevées à 138 et 143');
+  egal(dc.releves.map(x=> x.cle+' '+x.ofp+'>'+x.plancher).join(', '), 'vref 128>138, vapp 133>143', 'CRJX : les deux relèvements gardés');
+  const dv = OFP.ofpValeurs(dc);
+  ok(dv.vref === '138' && dv.vapp === '143', 'CRJX : cases Valeurs du vol au plancher');
+  const haut = OFP.ofpDerive(Object.assign({}, crj, { ldgCond:{ flap:'45', vref:141 } }));
+  ok(haut.vref === '141' && haut.vapp === '146' && !haut.releves.length, 'CRJX au-dessus du plancher : valeurs de l\'OFP, aucun relèvement');
+  const a20 = OFP.ofpDerive(Object.assign({}, crj, { type:'A20N' }));
+  ok(a20.vref === '128' && !a20.releves.length, 'type sans plancher observé : valeurs de l\'OFP');
   egal(OFP.ofpMinutes('01:40:00'), 100, 'durée HH:MM:SS en minutes');
   egal(OFP.ofpMinutes('1200'), 20, 'durée en secondes en minutes');
   egal(OFP.ofpMach('0.78'), '.78', 'Mach 0.78');

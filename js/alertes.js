@@ -30,7 +30,8 @@ const ctrlType = x=> ctrlBrin(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
 function controleContexte(p){
   const values = p.values || {}, auto = p.auto || {}, ofpVals = p.ofpVals || {};
   const n = p.ofp || null;
-  const vals = n ? CTRL.ofpValeurs(CTRL.ofpDerive(n)) : {};
+  const d = n ? CTRL.ofpDerive(n) : null;
+  const vals = d ? CTRL.ofpValeurs(d) : {};
   const typeOfp = n && n.type ? ctrlType(n.type) : '', typeF = ctrlType(values.type);
   const type = typeOfp || typeF, famille = CTRL.fmsFamille(type);
   const champsValeurs = CTRL.champsOnglet('valeurs');
@@ -74,6 +75,7 @@ function controleContexte(p){
   }
   return {
     values:values, auto:auto, ofpVals:ofpVals, rev:p.rev || {}, ofp:n, vals:vals, v:v,
+    releves: d ? d.releves : [],
     type:type, typeOfp:typeOfp, typeFeuille:typeF, famille:famille, onglet:onglet, fms:fms,
     sectionFms:!!p.fmsFeuille, feuille:!!p.feuille, vol:!!p.feuille || !!n,
     nonReconnues:p.nonReconnues || [], sectionsAbsentes:p.sectionsAbsentes || [],

@@ -698,16 +698,17 @@ Consignes `consignes_claude_code_registre_alertes_diagnostic.md`, trois lots, tr
 | `obligatoire_vide_fms` | bloquant | ligne obligatoire du FMS du type sans valeur (17 lignes FMS Airbus, 26 FMS A380 / A350 : identité du vol, CI, niveau, masses, carburant, pistes, vitesses, volets, poussée, transitions, VAPP, configuration) |
 | `obligatoire_vide` | avertissement | case obligatoire de Valeurs du vol vide (les 49 cellules des cartouches), dès qu'un vol est chargé |
 | `type_inconnu` | avertissement | type absent de `fms_types.js` |
-| `rev_ofp_piste`, `rev_ofp_arrpiste`, `rev_ofp_degag`, `rev_ofp_fl`, `rev_ofp_type`, `rev_ofp_immat` | avertissement | feuille REV et OFP différents, les deux valeurs montrées. Correctif du 29/11/2026 (`?v=55`) : calculé sur la valeur actuelle de la case ; une case qui porte déjà la valeur de l'OFP (badge, Tout aligner) ne donne plus qu'une info « la feuille REV annonçait 22R, OFP 12 retenu » ; une saisie à la main différente de l'OFP reste un avertissement. Feuille SK2801, OFP DLH860, Tout aligner : 0 avertissement REV / OFP, 5 infos, AIRAC toujours en avertissement |
+| `rev_ofp_piste`, `rev_ofp_arrpiste`, `rev_ofp_degag`, `rev_ofp_fl`, `rev_ofp_type`, `rev_ofp_immat` | info | feuille REV et OFP différents, les deux valeurs montrées. Correctif du 29/11/2026 (`?v=55`) : calculé sur la valeur actuelle de la case. Depuis `?v=56` (priorité de l'OFP au temps 2, plus bas) : toujours une info, jamais un avertissement : « la feuille annonçait 22R, OFP 12 retenu », ou la valeur gardée (saisie, REV rétablie) face à celle de l'OFP |
 | `v1_vr_v2` | bloquant | V1 ≤ VR ≤ V2 |
 | `vapp_vref` | avertissement | VAPP entre VREF + 5 et VREF + 15 |
 | `vitesse_bornes` | avertissement | vitesse hors des bornes du registre (V1, VR, V2, VREF, VAPP, vitesses du cartouche ⑥) |
+| `plancher_type` | info | ajoutée en `?v=56` : Vref ou Vapp de l'OFP relevée au plancher observé du type (§5.1) |
 | `tow_max`, `lw_max`, `zfw_max` | bloquant | TOW, LW, ZFW au-dessus des maxima de l'OFP (`weights.max_tow`, `max_ldw`, `max_zfw`) |
 | `bloc_minimum` | bloquant | BLOC ≥ trip + MIN DIV (dégagement + réserve finale) |
 | `lw_tow_trip` | avertissement | écart de plus de 500 kg entre LW et TOW − trip |
 | `bingo_mindiv` | info | BINGO différent de MIN DIV + 5 % (à 1 kg près) |
 | `reduction_acceleration` | avertissement | réduction au-dessous de l'accélération |
-| `transition_ofp` | avertissement | transition différente de `origin.trans_alt` |
+| `transition_ofp` | info | transition différente de `origin.trans_alt` (avertissement jusqu'à `?v=55`) |
 | `niveau_parite` | info | parité du niveau selon la route magnétique au TOC (jusqu'au FL410) |
 | `airac_perime` | avertissement | cycle AIRAC de l'OFP différent du cycle en vigueur |
 | `ofp_ancien` | info | OFP généré il y a plus de 12 h |
@@ -746,3 +747,38 @@ Consignes `consignes_claude_code_registre_alertes_diagnostic.md`, trois lots, tr
 | Page, feuille au titre modifié puis N388SB | **passé** : feuille REV 27 avec le cartouche ③ renommé et une ligne mal écrite, ZFW saisi à la main, import N388SB, erreur JavaScript provoquée. Bloc copié : 14 alertes (0 bloquante), la section ③ absente citée, la ligne non reconnue citée avec son numéro, l'erreur citée avec fichier et ligne, trois actions, dix chemins OFP ; ZFW saisi (330000) absent du bloc |
 | Repli et ticket | **passé** : presse-papiers refusé depuis le bouton de l'onglet Valeurs : onglet Alertes ouvert, bloc entier sélectionné (2 935 caractères) ; ticket : adresse `github.com/Milan2505/checklist-IF/issues/new`, titre « Diagnostic checklist-IF · N388SB A388 · date UTC », corps commençant par le titre du bloc, nouvel onglet |
 | Onglets existants | **passé** : parcours REV puis OFP et FMS par type identique au lot B ; onglet Liens identique ; panneau Valeurs, bandeau, badge et blocs aéroport identiques à `6ce11d3` sur les deux feuilles REV 27 ; aucune erreur console hors l'erreur provoquée |
+
+## Priorité de l'OFP au temps 2
+
+Consigne du 29/11/2026, conforme au §A.4 du dossier : « au temps 2, les cellules se réécrivent sur l'OFP ». Jeton de cache `?v=56`. Elle remplace le bouton « Tout aligner sur l'OFP · N » du commit local `71e6844`, qui n'a jamais été publié.
+
+### Valeurs du vol et FMS
+
+- À l'import, toute case que l'OFP fournit prend sa valeur, badge OFP, qu'elle vienne de la feuille REV, d'un OFP précédent ou qu'elle soit vide.
+- Sous une case OFP dont la feuille annonçait autre chose, un badge gris « REV 22R ». Un clic rétablit la valeur de la feuille, badge REV, avec « OFP 08L » dessous pour revenir.
+- Une case saisie à la main reste prioritaire, avec « OFP x » dessous si l'OFP diffère.
+- Les cases que l'OFP ne fournit pas gardent la valeur REV, badge REV. Le reste d'un OFP précédent que le nouvel OFP ne fournit plus reprend la valeur de la feuille, ou s'efface.
+- Une feuille chargée, rechargée ou relue au démarrage ne remplace plus une case de l'OFP (`fillFrom`). Les badges « REV x » se calculent sur les valeurs lues dans la feuille (`revValeurs`).
+- Onglets FMS : déjà sur l'OFP (la feuille ne sert qu'en repli, ligne par ligne), rien à changer. La seule ligne qui lit une case de Valeurs (BARO, sur la DA) suit la case.
+- Bouton « Tout aligner sur l'OFP » et lien du bilan supprimés. Bilan : « VALEURS DU VOL : 46 remplis par l'OFP dont 33 différents de la feuille REV, 1 manuel, 17 REV conservés (non fournis par SimBrief) ».
+
+### Alertes
+
+- Les six règles `rev_ofp_*` sont des infos : « Piste départ : la feuille annonçait 22R, OFP 08L retenu. », ou « 22R de la feuille REV gardé, 08L sur l'OFP. » après un clic sur le badge REV. L'AIRAC reste un avertissement.
+- Plancher observé (§5.1, exception du §A.4) : `js/data/planchers_types.js`, une ligne par type. Seul le CRJX en a un au dossier : Plancher finale 138, Vapp au moins 143, Vref au moins 138 (vol ANE1279 du 23/10/2026). `ofpDerive` relève Vref et Vapp de l'OFP au plancher, ce qui vaut aussi pour la ligne VAPP du FMS. La règle `plancher_type` le dit en info : « Vapp : 133 kt sur l'OFP, relevée à 143 kt, plancher observé du CRJX dans IF (vol ANE1279 du 23/10/2026, §5.1). ». L'OFP ne donne pas de Plancher finale : la case garde celle de la feuille.
+
+### Choix faits sans la consigne
+
+- Badge REV : la flèche `⇠` des cases reprises de la feuille devient une pastille grise « REV », de même forme que la pastille OFP, avec ou sans OFP.
+- `transition_ofp` (transition de la case contre celle de l'OFP) passe aussi en info : c'est une règle case contre OFP, et un écart restant est un choix du pilote.
+- Bilan : « N REV préférés à l'OFP » quand une valeur REV est rétablie, « N cases vides » s'il en reste. Sans feuille chargée, ni « dont … de la feuille REV », ni « REV conservés ».
+- Un nouvel import après un clic sur « REV x » rend la case à l'OFP, comme toute case REV (point 1 de la consigne).
+- Vol enregistré avant la `v56` : rien n'est refusionné au démarrage, parce que le Pilot ID n'est pas gardé et qu'une nouvelle fusion l'effacerait. Il faut réimporter l'OFP pour appliquer la nouvelle priorité. D'ici là, les valeurs REV que l'OFP fournit comptent comme « REV préférés à l'OFP », avec le badge « OFP x » dessous.
+- Test demandé « feuille SK2801 + OFP importé » : il n'y a aucun OFP SK2801 dans `exemples_simbrief/`. Le test construit donc un OFP de ce vol (EKCH-LPPT, piste 12, FL380, V1 141, Vref 133), qui tourne aussi sur GitHub. Il passe aussi avec l'OFP DLH860 des fixtures, celui d'un autre vol, ce qui donne 33 cases différentes. Le chiffre de 28 ne se vérifie qu'avec le vrai OFP SK2801.
+
+### Contrôles
+
+| Contrôle | Résultat |
+|---|---|
+| Tests Node | **passé** : `ofp_decode` 1141 (fusion : REV réécrite, saisie gardée, reste d'un OFP précédent rendu à la feuille ou effacé ; badges REV et OFP ; bilan avec et sans feuille ; rétablir puis reprendre ; marque 2 d'une version précédente ; planchers CRJX, au-dessus du plancher, type sans plancher), `controles` 127 (règles REV / OFP en info, transition en info, `plancher_type` ; SK2801 puis l'OFP construit : piste 12, FL380 et vitesses de l'OFP avec badge OFP, un badge « REV x » par case différente, saisie ZFW conservée, zéro avertissement REV / OFP, AIRAC en avertissement ; même parcours avec DLH860, zéro bloquante), `registre` 759, `diagnostic` 38, 0 échec |
+| Page, Chrome sans fenêtre | **passé** : feuille SK2801 (cases en pastille REV), ZFW tapé à 62000, import simulé de DLH860 : piste 08L, FL350, V1 162, Vref 135, Vapp 140 en OFP, 46 cases OFP, 17 REV, 33 badges « REV x », un « OFP 61 657 » sous le ZFW. Bilan au format demandé, plus de bouton ni de lien. Alertes REV / OFP : 5 infos ; seul avertissement : AIRAC ; aucune bloquante. Clic sur « REV 22R » : 22R, pastille REV, « OFP 08L » dessous, info « 22R de la feuille REV gardé ». Retour à l'OFP par « OFP 08L ». Relecture de la feuille et feuille rechargée : 46 cases OFP intactes, ZFW toujours manuel. Aucune erreur console. Captures à 1500 et 500 px vérifiées |
