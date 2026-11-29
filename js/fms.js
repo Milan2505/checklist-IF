@@ -133,10 +133,11 @@ function htmlSaisie(s, att, ref, o){
   });
   return '<div class="fms-vol-t">À taper pour ce vol</div>'+
     compteFms(s.rows.length, att, ref)+
-    pages.map(p=>
+    /* fms-pages : les pages du MCDU passent en colonnes sur grand ecran (style.css) */
+    '<div class="fms-pages">'+pages.map(p=>
       '<div class="fms-page"><div class="fms-page-t">'+esc(p)+'</div><dl class="fms-lignes">'+
       parPage[p].map(r=> '<dt data-cle="'+esc(ofpCle(r.page, r.champ))+'">'+esc(r.champ)+'</dt>'+saisieDd(r.saisie)).join('')+
-      '</dl></div>').join('')+
+      '</dl></div>').join('')+'</div>'+
     (s.apres ? '<div class="md fms-note">'+md2html(s.apres)+'</div>' : '');
 }
 
@@ -161,15 +162,15 @@ function htmlSaisieOfp(s, att, ref, o){
   });
   return '<div class="fms-vol-t">À taper pour ce vol</div>'+
     (s ? compteFms(s.rows.length, att, ref) : compteFms(o.rows.length, null, ref))+
-    pages.map(p=>
-      '<div class="fms-page"><div class="fms-page-t">'+esc(p)+'</div><dl class="fms-lignes avec-ofp">'+
+    '<div class="fms-pages">'+pages.map(p=>
+      '<div class="fms-page"><div class="fms-page-t">'+esc(p)+'</div><dl class="fms-lignes avec-ofp'+(s ? '' : ' sans-feuille')+'">'+
       parPage[p].map(l=>{
         const e = fmsEcart(l.feuille, l.ofp) ? 'ecart' : '';
         return '<dt data-cle="'+esc(ofpCle(l.page, l.champ))+'"'+(e ? ' class="ecart"' : '')+'>'+esc(l.champ)+'</dt>'+
-          (l.feuille === null ? '<dd class="vide'+(e ? ' ecart' : '')+'">__</dd>' : saisieDd(l.feuille, e))+
+          (l.feuille === null ? '<dd class="vide fms-absent'+(e ? ' ecart' : '')+'">__</dd>' : saisieDd(l.feuille, e))+
           ofpDd(l.ofp, e);
       }).join('')+
-      '</dl></div>').join('')+
+      '</dl></div>').join('')+'</div>'+
     (s && s.apres ? '<div class="md fms-note">'+md2html(s.apres)+'</div>' : '')+
     ofpPiedHtml(o);
 }

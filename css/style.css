@@ -369,3 +369,34 @@ header{
   .port{flex:1 1 100%}
   .port-link{display:none}
 }
+
+/* ---------- grand ecran : la page prend la largeur ----------
+   Sous 1000 px, rien ne change. Au-dessus, zone de contenu de 1500 px au
+   plus, centree, marges laterales de 24 px ; les grilles de cases passent
+   a 4 colonnes jusqu'a 1400 px, puis a 6 ou 7 selon la largeur. */
+@media (min-width:1000px){
+  .wrap{max-width:1500px;padding:0 24px}
+  /* Valeurs du vol */
+  .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  /* FMS : les pages du MCDU en colonnes ; dans une colonne etroite, une
+     ligne s'empile : libelle, valeur de la feuille, valeur OFP. Sans
+     feuille chargee, le repere « __ » de chaque ligne est masque. */
+  .fms-pages{column-count:4;column-gap:18px}
+  .fms-page{break-inside:avoid}
+  .fms-lignes,.fms-lignes.avec-ofp{grid-template-columns:minmax(0,1fr);gap:1px 10px}
+  .fms-lignes dt{margin-top:5px}
+  .fms-lignes dd,.fms-lignes.avec-ofp dd{text-align:left;max-width:none}
+  .fms-lignes.sans-feuille dd.fms-absent{display:none}
+  /* Liens : quatre liens, quatre colonnes au plus ; une carte depliee prend
+     toute la largeur, et son cadre avec elle */
+  .liens{grid-template-columns:repeat(4,minmax(0,1fr));align-items:start}
+  .lien.ouvert{grid-column:1/-1}
+  /* Alertes : les cartes en colonnes */
+  .alertes{display:block;column-count:4;column-gap:8px}
+  .al{break-inside:avoid;margin:0 0 8px}
+}
+@media (min-width:1400px){
+  .grid{grid-template-columns:repeat(auto-fill,minmax(190px,1fr))}
+  .fms-pages{columns:7 180px}
+  .alertes{columns:7 180px}
+}
