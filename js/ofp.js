@@ -186,7 +186,10 @@ const OFP_FMT = {
   red: e=> e === null || e === undefined ? null : String(Math.round((e + 1500) / 100) * 100),
   acc: e=> e === null || e === undefined ? null : String(Math.round((e + 3000) / 100) * 100),
   cap: x=> x === null || x === undefined ? null : String(Math.round(x)).padStart(3,'0'),
-  /* ddmmX/dddmmY, minutes arrondies : 46.579, 11.642 donne 4635N/01139E */
+  /* ddmmN/dddmm, minutes arrondies : 46.579, 11.642 donne 4635N/01139.
+     Format releve sur le tutoriel (etapes 49, 50 et 57 : 0911N/12434 tape,
+     accepte par le MCDU d'IF, affiche 0911N/1243) : latitude avec sa lettre,
+     longitude est SANS lettre. Une longitude ouest garde W, faute d'exemple. */
   coord: (lat, lon)=>{
     if(lat === null || lon === null || lat === undefined || lon === undefined) return null;
     const p = (v, w, pos, neg)=>{
@@ -195,7 +198,7 @@ const OFP_FMT = {
       if(min === 60){ deg++; min = 0; }
       return String(deg).padStart(w,'0')+String(min).padStart(2,'0')+(v < 0 ? neg : pos);
     };
-    return p(lat, 2, 'N', 'S')+'/'+p(lon, 3, 'E', 'W');
+    return p(lat, 2, 'N', 'S')+'/'+p(lon, 3, '', 'W');
   },
   /* « ORIG/0350/FIX/0370... » : chaque couple FIX/FL apres le premier */
   paliers: s=>{

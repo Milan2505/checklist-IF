@@ -62,7 +62,7 @@ const OFP_MAP_A320 = [
   { p:'F-PLN', c:'Points hors airway', m:'saisie', v:d=> d.pointsDct },
   { p:'F-PLN', c:'Points en coordonnées', m:'saisie', v:d=> d.tocCoord,
     n:d=> d.tocCoord && d.tocCoord !== 'vide'
-      ? 'Points en coordonnées : TOC de l\'OFP `[OFP]`, écrit avec la lettre de longitude ; le tutoriel l\'omet (0911N/12434), format à confirmer à l\'écran.' : null },
+      ? 'Points en coordonnées : TOC de l\'OFP `[OFP]`, au format du tutoriel (étapes 49, 50 et 57 : 0911N/12434), sans lettre de longitude est ; longitude ouest avec W, non vérifiée à l\'écran.' : null },
   { p:'ARRIVAL', c:'APPR', m:'saisie', v:d=> d.apprIls, d:'vide', n:OFP_NOTE.sansIls },
   { p:'ARRIVAL', c:'VIA', m:'saisie', v:d=> d.starTrans },
   { p:'ARRIVAL', c:'STAR', m:'saisie', v:d=> d.star },

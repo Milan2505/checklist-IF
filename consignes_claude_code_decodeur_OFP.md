@@ -94,7 +94,7 @@ Tout accès au JSON passe par `js/ofp.js`. Noms de clés d'après la structure p
 | réduction / accélération | élévation + 1500 et + 3000 ft, arrondies à la centaine | 1487 ft donne `3000` et `4500` |
 | cap | trois chiffres | `224` |
 | vent METAR | `ddd/ff` | `330/11` |
-| coordonnées (F-PLN) | `ddmmX/dddmmY` à partir de `pos_lat`, `pos_long` en degrés décimaux, minutes arrondies | 46.58, 11.64 donne `4635N/01138E` ; si IF refuse la lettre de longitude, l'étape 50 du tutoriel l'omet : à noter au rapport, ne pas trancher ici |
+| coordonnées (F-PLN) | `ddmmN/dddmm` à partir de `pos_lat`, `pos_long` en degrés décimaux, minutes arrondies, latitude avec sa lettre, longitude est sans lettre (format relevé sur les captures 49, 50 et 57 du tutoriel : `0911N/12434`) ; longitude ouest avec `W`, non vérifiée | 46.579, 11.642 donne `4635N/01139` |
 | VAPP | `VREF + arrondi(vent de face / 3)` borné entre `+5` et `+15` ; VREF = `tlr.landing.distance_dry.speeds_vref`, vent de face = `rwyLDG.headwind_component` (négatif ou absent : `+5`) | 135 et 5 kt donnent `140` |
 | route AIRWAYS | `general.route` sans son premier mot s'il égale `sid_ident` et sans son dernier s'il égale `star_ident` ; puis paires `VIA/TO` pour chaque segment `A B C` où `B` n'est pas `DCT` | `Y107/TOBSO Z185/BORDI` |
 | points hors airway | les points qui suivent un `DCT` dans la même route, séparés par une espace | `BAKOR ATPED LUSIL EVANO ENOBA` |

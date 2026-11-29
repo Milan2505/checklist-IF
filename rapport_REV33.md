@@ -488,6 +488,6 @@ Mesuré dans Chrome headless, page servie en local (`http://127.0.0.1`) depuis u
 ### Points laissés ouverts
 
 - **CORS** : constaté ouvert depuis `127.0.0.1` ; à confirmer au premier clic sur le site publié, la mécanique est la même.
-- **Coordonnées dans IF** : la page écrit `4635N/01139E`, le tutoriel `0911N/12434`, sans lettre de longitude. À trancher au prochain vol famille A320 ; une note le rappelle sous la section.
+- **Coordonnées dans IF** : tranché le 29/11/2026 sur les captures 49, 50 et 57 du tutoriel (navlog `N0934.4 E12422.7`, saisie `0911N/12434` acceptée, affichée `0911N/1243` avec sa contrainte FL340) : format `ddmmN/dddmm`, sans lettre de longitude est. `OFP_FMT.coord` écrit désormais `4635N/01139` ; une longitude ouest garde `W`, non vérifiée faute d'exemple. Correction hors Claude Code, tests relancés : 784 contrôles, 0 échec.
 - **MAG WIND** : vent du METAR en direction vraie, non converti en magnétique ; une note le rappelle sous chaque section A388.
 - Le Pilot ID ne se change qu'après un refus 400, ou en vidant le stockage du site : pas de bouton dédié.

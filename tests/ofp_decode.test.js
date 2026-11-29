@@ -87,7 +87,7 @@ const BARRE_OK = [
   /^FL\d{3}\/-?\d{1,2}$/,                                          /* FL###/<temp> */
   /^[A-Z]{1,3}\d{1,4}[A-Z]?\/[A-Z0-9]{2,5}( [A-Z]{1,3}\d{1,4}[A-Z]?\/[A-Z0-9]{2,5})*$/, /* VIA/TO */
   /^[A-Z0-9]{2,11}\/FL\d{3}( [A-Z0-9]{2,11}\/FL\d{3})*$/,            /* FIX/FL### */
-  /^\d{4}[NS]\/\d{5}[EW]$/,                                         /* coordonnées */
+  /^\d{4}[NS]\/\d{5}W?$/,                                           /* coordonnées */
   /^250 \/ 10000$/,                                                 /* CLB SPD LIM */
   /^(\d{3}|VRB)\/\d{2,3}$/,                                         /* vent METAR ddd/ff */
   /^OFF\/APU$/                                                      /* PACKS, valeur du gabarit §15 */
@@ -151,7 +151,7 @@ if(dlh){
     'DEPARTURE · RWY':'08L', 'DEPARTURE · SID':'TURB7Q', 'DEPARTURE · TRANS':'NONE',
     'AIRWAYS · Route':'Y107/TOBSO Z185/BORDI',
     'F-PLN · Points hors airway':'BAKOR ATPED LUSIL EVANO ENOBA',
-    'F-PLN · Points en coordonnées':'4635N/01139E',
+    'F-PLN · Points en coordonnées':'4635N/01139',
     'ARRIVAL · APPR':'vide', 'ARRIVAL · VIA':'NONE', 'ARRIVAL · STAR':'BORD8R',
     'VERT REV · ALT CSTR':'TOC FL350', 'F-PLN · DIST':'473',
     'PERF APPR · ILS':'vide', 'PERF APPR · TRANS LVL':'FL060', 'PERF APPR · VAPP':'140',
