@@ -773,7 +773,7 @@ Consigne du 29/11/2026, conforme au §A.4 du dossier : « au temps 2, les cellul
 - `transition_ofp` (transition de la case contre celle de l'OFP) passe aussi en info : c'est une règle case contre OFP, et un écart restant est un choix du pilote.
 - Bilan : « N REV préférés à l'OFP » quand une valeur REV est rétablie, « N cases vides » s'il en reste. Sans feuille chargée, ni « dont … de la feuille REV », ni « REV conservés ».
 - Un nouvel import après un clic sur « REV x » rend la case à l'OFP, comme toute case REV (point 1 de la consigne).
-- Vol enregistré avant la `v56` : rien n'est refusionné au démarrage, parce que le Pilot ID n'est pas gardé et qu'une nouvelle fusion l'effacerait. Il faut réimporter l'OFP pour appliquer la nouvelle priorité. D'ici là, les valeurs REV que l'OFP fournit comptent comme « REV préférés à l'OFP », avec le badge « OFP x » dessous.
+- Vol enregistré avant la `v56` : en `v56`, rien n'était refusionné au démarrage, et il fallait réimporter l'OFP. Depuis la `v57`, une fusion unique se fait au démarrage (plus bas).
 - Test demandé « feuille SK2801 + OFP importé » : il n'y a aucun OFP SK2801 dans `exemples_simbrief/`. Le test construit donc un OFP de ce vol (EKCH-LPPT, piste 12, FL380, V1 141, Vref 133), qui tourne aussi sur GitHub. Il passe aussi avec l'OFP DLH860 des fixtures, celui d'un autre vol, ce qui donne 33 cases différentes. Le chiffre de 28 ne se vérifie qu'avec le vrai OFP SK2801.
 
 ### Contrôles
@@ -782,3 +782,22 @@ Consigne du 29/11/2026, conforme au §A.4 du dossier : « au temps 2, les cellul
 |---|---|
 | Tests Node | **passé** : `ofp_decode` 1141 (fusion : REV réécrite, saisie gardée, reste d'un OFP précédent rendu à la feuille ou effacé ; badges REV et OFP ; bilan avec et sans feuille ; rétablir puis reprendre ; marque 2 d'une version précédente ; planchers CRJX, au-dessus du plancher, type sans plancher), `controles` 127 (règles REV / OFP en info, transition en info, `plancher_type` ; SK2801 puis l'OFP construit : piste 12, FL380 et vitesses de l'OFP avec badge OFP, un badge « REV x » par case différente, saisie ZFW conservée, zéro avertissement REV / OFP, AIRAC en avertissement ; même parcours avec DLH860, zéro bloquante), `registre` 759, `diagnostic` 38, 0 échec |
 | Page, Chrome sans fenêtre | **passé** : feuille SK2801 (cases en pastille REV), ZFW tapé à 62000, import simulé de DLH860 : piste 08L, FL350, V1 162, Vref 135, Vapp 140 en OFP, 46 cases OFP, 17 REV, 33 badges « REV x », un « OFP 61 657 » sous le ZFW. Bilan au format demandé, plus de bouton ni de lien. Alertes REV / OFP : 5 infos ; seul avertissement : AIRAC ; aucune bloquante. Clic sur « REV 22R » : 22R, pastille REV, « OFP 08L » dessous, info « 22R de la feuille REV gardé ». Retour à l'OFP par « OFP 08L ». Relecture de la feuille et feuille rechargée : 46 cases OFP intactes, ZFW toujours manuel. Aucune erreur console. Captures à 1500 et 500 px vérifiées |
+
+## Mettre à jour avec l'OFP, Pilot ID gardé
+
+Consigne du 29/11/2026. Jeton de cache `?v=57`.
+
+- Le bouton « Remplir le reste avec l'OFP » devient « Mettre à jour avec l'OFP » (affiché en capitales, comme les autres boutons). Même place, même style, même import. Il reste affiché après un import, puisqu'un OFP regénéré se réimporte souvent. Il disparaît seulement quand aucune feuille n'est chargée.
+- Pilot ID : la clé `if-checklist-pilot-v1` existait déjà, et Nouveau vol ne l'effaçait pas. Elle est maintenant lue au démarrage (`state.pilote`) et sert partout où elle manquait :
+  - l'import ne repose plus la question ;
+  - les valeurs OFP du panneau (badges, bilan, fusion) remplissent la case Identifiant du pilote avec elle ;
+  - un OFP chargé par fichier l'enregistre s'il n'y en a pas ;
+  - par le bouton, le numéro renvoyé par SimBrief remplace l'alias qui a servi à l'appel.
+- Ligne « Pilot ID 1312837 · modifier » sous la barre de boutons, toujours affichée. Sans Pilot ID enregistré, elle dit « Pilot ID non enregistré · saisir ». Le lien ouvre la même question que l'import. Vide : le Pilot ID est oublié et sera redemandé au prochain import. Un refus 400 de SimBrief l'oublie aussi, comme avant.
+- Vol enregistré avant la `v56` : une seule fusion sur l'OFP au démarrage, avec le Pilot ID gardé. Si la clé est vide mais que la case porte un numéro venu de l'OFP, ce numéro entre dans la clé. La marque `temps2` part avec la sauvegarde : un vol fusionné ne l'est plus jamais au démarrage, et une valeur REV rétablie par son badge le reste.
+- Choix fait sans la consigne : un vol enregistré par la `v56`, publiée une heure avant, n'a pas encore cette marque et passe aussi une fois par la fusion. Une valeur REV rétablie dans cette heure-là reviendrait donc à l'OFP. Le cas est rare, et la fusion est la même que celle de l'import.
+
+| Contrôle | Résultat |
+|---|---|
+| Tests Node | **passé** : `ofp_decode` 1141, `controles` 127, `registre` 759, `diagnostic` 38 (jeton `?v=57` égal à `VERSION`), 0 échec |
+| Page, Chrome sans fenêtre, trois chargements | **passé** : page vide, ligne « Pilot ID non enregistré · saisir », bouton caché. Feuille SK2801 : « METTRE À JOUR AVEC L'OFP » visible. « saisir » 1312837 : clé écrite. Import, réimport, Nouveau vol puis import : aucune question au pilote, bouton toujours visible, case Identifiant du pilote à 1312837 (OFP), ligne et clé gardées par Nouveau vol. Vol réécrit à l'ancien format (45 cases rendues à la REV, sans marque) puis page rechargée : piste 08L, FL350, Pilot ID en OFP, 47 cases OFP, bilan « 47 remplis par l'OFP dont 34 différents de la feuille REV, 0 manuel, 17 REV conservés (non fournis par SimBrief) », marque enregistrée. REV 22R choisi puis page rechargée : choix gardé, pas de seconde fusion. Clé vidée, fusion forcée : le numéro de la case entre dans la clé. « modifier » vide : Pilot ID oublié, message affiché. Aucune erreur console. Captures à 1500 et 500 px vérifiées |

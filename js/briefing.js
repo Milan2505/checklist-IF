@@ -59,7 +59,7 @@ function badgeRev(){
 }
 function paintBadge(){
   el.revTag.innerHTML = badgeRev();
-  ofpPaintRaccourci();             /* « Remplir le reste avec l'OFP » suit feuille et OFP (ofp.js) */
+  ofpPaintRaccourci();             /* « Mettre à jour avec l'OFP » suit la feuille (ofp.js) */
 }
 function idxDoc(){   if(!docIdx   && state.doc)   docIdx   = buildIndex(state.doc);   return docIdx; }
 function idxSheet(){ if(!sheetIdx && state.sheet) sheetIdx = buildIndex(state.sheet); return sheetIdx; }

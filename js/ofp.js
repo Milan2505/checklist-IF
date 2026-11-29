@@ -676,16 +676,19 @@ function ofpChip(){
 
 /* meme resultat par le bouton et par le fichier : rien ne bouge si le JSON
    n'est pas un OFP */
-function ofpAdopter(j){
+function ofpAdopter(j, parBouton){
   const n = ofpNormaliser(j);
   if(!n){ toast('JSON non reconnu : pas un OFP SimBrief'); return false; }
   state.ofp = n;
   ofpDirty = true;
   diagOfpHeure = new Date().toISOString().slice(11, 16)+' UTC';     /* diagnostic.js */
-  /* le Pilot ID ne vit que le temps du remplissage : state.ofp ne le garde pas */
+  /* state.ofp ne garde pas le Pilot ID : il vit dans PILOT_KEY. Celui de
+     l'OFP y entre s'il n'y en a pas, ou, par le bouton, a la place de
+     l'alias qui a servi a l'appel */
   const d = ofpDerive(n);
   const id = ofpTxt(j.params && j.params.user_id) || ofpTxt(j.fetch && j.fetch.userid);
   d.pilotId = id && /^\d+$/.test(id) ? id : null;
+  if(d.pilotId && (!state.pilote || (parBouton && state.pilote !== d.pilotId))) ofpPiloteGarder(d.pilotId);
   ofpRemplirValeurs(d);
   save();
   paintBadge();
@@ -706,11 +709,29 @@ function ofpEtat(){ return { values:state.values, auto:state.auto, ofpVals:state
 /* valeurs lues dans la feuille chargee (extract.js), pour les badges REV */
 function ofpRev(){ return state.sheet && typeof revValeurs !== 'undefined' ? revValeurs : {}; }
 
-/* valeurs OFP du panneau, recalculees seulement quand l'OFP change */
-let ofpValsCache = { ofp:null, vals:null };
+/* Pilot ID SimBrief : garde dans PILOT_KEY entre deux vols (Nouveau vol
+   ne le touche pas) et entre deux sessions (load, state.js) ; vide :
+   oublie, il sera demande au prochain import */
+function ofpPiloteGarder(id){
+  id = ofpBrin(id);
+  state.pilote = id || null;
+  (async ()=>{ try{ if(id) await store.set(PILOT_KEY, id); else await store.remove(PILOT_KEY); }catch(e){} })();
+  ofpPaintPilote();
+}
+/* l'OFP derive de state.ofp, avec le Pilot ID garde : la case
+   Identifiant du pilote ne se perd pas a la fusion d'un vol enregistre */
+function ofpDeriveCourant(){
+  const d = ofpDerive(state.ofp);
+  d.pilotId = state.pilote && /^\d+$/.test(state.pilote) ? state.pilote : null;
+  return d;
+}
+
+/* valeurs OFP du panneau, recalculees seulement quand l'OFP ou le Pilot ID change */
+let ofpValsCache = { ofp:null, pilote:null, vals:null };
 function ofpValsCourantes(){
   if(!state.ofp) return null;
-  if(ofpValsCache.ofp !== state.ofp) ofpValsCache = { ofp:state.ofp, vals:ofpValeurs(ofpDerive(state.ofp)) };
+  if(ofpValsCache.ofp !== state.ofp || ofpValsCache.pilote !== state.pilote)
+    ofpValsCache = { ofp:state.ofp, pilote:state.pilote, vals:ofpValeurs(ofpDeriveCourant()) };
   return ofpValsCache.vals;
 }
 
@@ -785,10 +806,48 @@ function ofpClicComparaison(e){
   diagAction((rev ? 'rétablir la valeur REV de ' : 'reprendre la valeur OFP de ')+k);
 }
 
-/* bouton « Remplir le reste avec l'OFP » : une feuille REV chargee, aucun
-   OFP encore importe pour ce vol. Appele par paintBadge (briefing.js). */
+/* bouton « Mettre à jour avec l'OFP » : des qu'une feuille REV est chargee,
+   avant comme apres un premier import (un OFP regenere se reimporte
+   souvent). Appele par paintBadge (briefing.js). */
 function ofpPaintRaccourci(){
-  el.ofpRaccourci.hidden = !(state.sheet && !state.ofp);
+  el.ofpRaccourci.hidden = !state.sheet;
+}
+
+/* ligne « Pilot ID 1312837 · modifier » sous la barre de boutons */
+function ofpPaintPilote(){
+  if(typeof el === 'undefined' || !el.ofpPilote) return;
+  el.ofpPiloteId.textContent = state.pilote || 'non enregistré';
+  el.btnPilote.textContent = state.pilote ? 'modifier' : 'saisir';
+  el.ofpPilote.hidden = false;
+}
+/* changer le Pilot ID sans attendre un refus de SimBrief ; vide : oublie */
+function ofpClicPilote(){
+  const r = window.prompt('Pilot ID ou alias SimBrief (vide : l\'oublier)', state.pilote || '');
+  if(r === null) return;
+  const id = r.trim();
+  if(id === (state.pilote || '')) return;
+  ofpPiloteGarder(id);
+  if(state.ofp) refreshValues();                   /* la case Identifiant du pilote compare au nouveau */
+  diagAction(id ? 'modifier le Pilot ID ('+id+')' : 'oublier le Pilot ID');
+  toast(id ? 'Pilot ID '+id+' enregistré' : 'Pilot ID oublié : il sera demandé au prochain import');
+}
+
+/* vol enregistre avant la v56, quand la feuille REV primait : une seule
+   fusion au demarrage, sur l'OFP garde et le Pilot ID garde, pour que
+   le temps 2 s'applique sans reimporter. La marque state.temps2 part avec
+   la sauvegarde ; un vol fusionne n'est plus refusionne. Appele par
+   main.js apres la relecture de la feuille. */
+function ofpTemps2Enregistre(){
+  if(state.temps2) return;
+  state.temps2 = true;
+  if(state.ofp){
+    /* Pilot ID absent de PILOT_KEY mais pose par cet OFP dans sa case : il y entre */
+    const p = ofpBrin(state.values.pilotid);
+    if(!state.pilote && state.ofpVals.pilotid && /^\d+$/.test(p)) ofpPiloteGarder(p);
+    const r = ofpRemplirValeurs(ofpDeriveCourant());
+    diagAction('fusion du vol enregistré sur l\'OFP ('+r.remplis.length+' cases)');
+  }
+  save();
 }
 
 /* fichier .json passe par Charger le briefing (briefing.js) */
@@ -807,13 +866,12 @@ function ofpUrl(id){
 let ofpEnCours = false;
 async function ofpImporter(){
   if(ofpEnCours) return;
-  let id = null;
-  try{ id = await store.get(PILOT_KEY); }catch(e){}
+  let id = state.pilote;                           /* PILOT_KEY, lu par load (state.js) */
   if(!id){
     const r = window.prompt('Pilot ID ou alias SimBrief', String(state.values.pilotid || '').trim());
     if(r === null || !r.trim()) return;
     id = r.trim();
-    try{ await store.set(PILOT_KEY, id); }catch(e){}
+    ofpPiloteGarder(id);
   }
   ofpEnCours = true;
   el.btnOfp.disabled = el.btnOfpReste.disabled = true;
@@ -828,7 +886,7 @@ async function ofpImporter(){
     if(r.status === 400){
       /* pilote inconnu : l'identifiant est oublie, il sera redemande au prochain clic */
       diagAction('importer OFP '+id+' (400)');
-      try{ await store.remove(PILOT_KEY); }catch(e){}
+      ofpPiloteGarder(null);
       toast('SimBrief a refusé : vérifier le Pilot ID');
       return;
     }
@@ -837,7 +895,7 @@ async function ofpImporter(){
     try{ t = await r.text(); j = JSON.parse(t); }
     catch(e){ diagAction('importer OFP '+id+' ('+r.status+', illisible)'); toast('Réponse SimBrief illisible : rien chargé'); return; }
     diagAction('importer OFP '+id+' ('+r.status+', '+Math.round(t.length / 1024)+' ko)');
-    ofpAdopter(j);
+    ofpAdopter(j, true);
   }finally{
     ofpEnCours = false;
     el.btnOfp.disabled = el.btnOfpReste.disabled = false;
@@ -919,4 +977,5 @@ if(typeof document !== 'undefined' && typeof el !== 'undefined' && el.btnOfp){
   el.fmsVol.addEventListener('click', ofpExportClic);
   el.fmsAirbusVol.addEventListener('click', ofpExportClic);
   el.valGrid.addEventListener('click', ofpClicComparaison);
+  el.btnPilote.addEventListener('click', ofpClicPilote);
 }

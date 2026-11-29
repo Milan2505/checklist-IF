@@ -21,7 +21,9 @@ const PILOT_KEY = 'if-checklist-pilot-v1';
 let state = { values:{}, auto:{}, ofpVals:{},   /* ofpVals : cases venues de l'OFP (ofp.js) */
               doc:null, rev:null,          /* dossier de reference */
               sheet:null, sheetRev:null, sheetCallsign:null, /* feuille du vol */
-              ofp:null };                    /* OFP SimBrief importe */
+              ofp:null,                      /* OFP SimBrief importe */
+              pilote:null,                   /* Pilot ID SimBrief, garde dans PILOT_KEY */
+              temps2:false };                /* valeurs deja fusionnees avec l'OFP prioritaire (v56) */
 let memoryOnly = false, docDirty = false, sheetDirty = false, ofpDirty = false;
 
 const store = (function(){
@@ -61,6 +63,7 @@ function adopt(o){
   if(typeof o.rev  === 'string') state.rev  = o.rev;
   if(typeof o.sheetRev === 'string') state.sheetRev = o.sheetRev;
   if(typeof o.sheetCallsign === 'string') state.sheetCallsign = o.sheetCallsign;
+  if(o.temps2 === true) state.temps2 = true;
   /* ancienne version : le briefing vivait dans la meme cle */
   if(typeof o.doc === 'string' && o.doc){ state.doc = o.doc; docDirty = true; }
   if(typeof o.sheet === 'string' && o.sheet){ state.sheet = o.sheet; sheetDirty = true; }
@@ -82,6 +85,11 @@ async function load(){
     const ofp = await store.get(OFP_KEY);
     if(ofp){ const o = JSON.parse(ofp); if(ofpValide(o)) state.ofp = o; }
   }catch(e){ /* le bouton Importer l'OFP reste la */ }
+  /* Pilot ID : sa propre cle, que Nouveau vol ne touche pas */
+  try{
+    const p = await store.get(PILOT_KEY);
+    if(p && String(p).trim()) state.pilote = String(p).trim();
+  }catch(e){ /* il sera demande au premier import */ }
 }
 
 let saveTimer = null;
@@ -92,7 +100,7 @@ async function flush(){
   try{
     await store.set(KEY, JSON.stringify({
       values:state.values, auto:state.auto, ofpVals:state.ofpVals,
-      rev:state.rev, sheetRev:state.sheetRev, sheetCallsign:state.sheetCallsign
+      rev:state.rev, sheetRev:state.sheetRev, sheetCallsign:state.sheetCallsign, temps2:state.temps2
     }));
   }catch(e){
     if(!memoryOnly){ memoryOnly = true; toast("Valeurs gardées pour cette session seulement"); }

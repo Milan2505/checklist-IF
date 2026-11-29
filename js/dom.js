@@ -43,8 +43,11 @@ const el = {
   btnLoad:  document.getElementById('btnLoad'),
   btnOfp:   document.getElementById('btnOfp'),   /* Importer l'OFP (ofp.js) */
   ofpBilan: document.getElementById('ofpBilan'), /* bilan du remplissage de Valeurs du vol */
-  ofpRaccourci: document.getElementById('ofpRaccourci'), /* « Remplir le reste avec l'OFP » */
+  ofpRaccourci: document.getElementById('ofpRaccourci'), /* « Mettre à jour avec l'OFP » */
   btnOfpReste:  document.getElementById('btnOfpReste'),
+  ofpPilote:    document.getElementById('ofpPilote'),    /* « Pilot ID 1312837 · modifier » */
+  ofpPiloteId:  document.getElementById('ofpPiloteId'),
+  btnPilote:    document.getElementById('btnPilote'),
   btnReset: document.getElementById('btnReset'),
   file:     document.getElementById('file'),
   /* blocs aeroport et panneau d'identite (ports.js) */

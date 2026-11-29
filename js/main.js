@@ -30,7 +30,7 @@ async function autoLoad(){
 }
 
 /* version de la page : egale au jeton de cache ?v=NN de index.html (diagnostic.js) */
-const VERSION = '56';
+const VERSION = '57';
 
 (async function(){
   diagBrancher();           /* boutons Copier le diagnostic et ticket GitHub */
@@ -41,6 +41,8 @@ const VERSION = '56';
   paintFms();
   ofpPaintValeurs();        /* OFP garde en memoire : badges et bilan */
   paintAlertes();           /* onglet ALERTES (alertes.js) */
+  ofpPaintPilote();         /* « Pilot ID 1312837 · modifier » (ofp.js) */
   validateSheet();          /* la feuille restaurée du stockage se revalide */
+  ofpTemps2Enregistre();    /* vol enregistré avant la v56 : une fusion sur l'OFP (ofp.js) */
   await autoLoad();
 })();
