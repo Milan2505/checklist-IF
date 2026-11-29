@@ -2,8 +2,11 @@
    TESTS DU MOTEUR DE CONTROLES (lot B)
    node tests/controles.test.js : sans dependance, sortie 1 au moindre
    echec. 1 · chaque regle declenchee au moins une fois sur un cas
-   construit, sans fixture ; 2 · zero alerte bloquante sur les deux OFP
-   des fixtures importes proprement (sautes, et annonces, sans fixtures).
+   construit, sans fixture ; 1 bis · une cellule REV en texte d'attente
+   sur une ligne FMS ne bloque jamais ; 1 ter · la feuille REV 37 SK2801
+   (archives/) chargee seule : zero alerte bloquante ; 2 · zero alerte
+   bloquante sur les deux OFP des fixtures importes proprement (sautes,
+   et annonces, sans fixtures).
 ============================================================ */
 'use strict';
 const fs = require('fs');
@@ -110,6 +113,70 @@ ok(!declenchees.has('undefined'), 'aucune règle sans identifiant');
 l = alertes({ feuille:true, values:{ v1:'152', vr:'150', v2:'158' }, auto:{ v1:1 }, ofpVals:{ v2:1 } });
 const cs = (de(l, 'v1_vr_v2')[0] || { champs:[] }).champs;
 egal(cs.map(c=> c.id+'='+c.valeur+' '+c.source).join(', '), 'v1=152 REV, vr=150 manuel, v2=158 OFP', 'cases citées : valeur et source');
+
+/* ------------------------------------------------------------
+   1 bis · TEXTES D'ATTENTE DE LA FEUILLE REV SUR LES LIGNES FMS
+   Une cellule REV qui ne ressemble pas a la valeur attendue n'est ni
+   validee ni bloquante : au plus une info « en attente de l'OFP ».
+------------------------------------------------------------ */
+console.log('· textes d\'attente de la feuille sur les lignes FMS');
+const coord = cell=> de(alertes({ feuille:true, values:{ type:'A20N' },
+  fmsFeuille:feuilleFms('airbus', { 'F-PLN|Points en coordonnées':cell }) }), 'coord_format');
+[['vide', 0, null], ['NIL', 0, null], ['format 0911N/12434, sinon vide', 1, 'info'], ['points de l\'OFP à saisir un par un, sinon vide', 1, 'info'],
+ ['sinon vide', 1, 'info'], ['contrôle : coordonnées de l\'OFP', 1, 'info'], ['4635N/01139', 0, null], ['0911N/12434 4635N/01139', 0, null],
+ ['4635N/01139E', 1, 'bloquant'], ['4635N/0113', 1, 'bloquant']].forEach(([cell, n, g])=>{
+  const a = coord(cell);
+  ok(a.length === n && (!g || a[0].gravite === g), 'cellule « '+cell+' » : '+(n ? g : 'aucune alerte')+' (obtenu '+a.map(x=> x.gravite).join(',')+')');
+});
+ok(/en attente de l'OFP \(« format 0911N\/12434, sinon vide »\)/.test((coord('format 0911N/12434, sinon vide')[0] || {}).message), 'info : « en attente de l\'OFP », texte cité');
+egal(C.ctrlFmsCellule({ cell:'abc', source:'OFP' }, ()=> false).etat, 'valeur', 'valeur venue de l\'OFP : toujours contrôlée');
+egal(C.ctrlFmsCellule({ cell:'abc', source:'REV' }, ()=> false).etat, 'attente', 'cellule REV qui ne ressemble pas : en attente');
+egal(C.ctrlFmsCellule({ cell:'contrôle : vide', source:'REV' }, ()=> true).etat, 'vide', 'cellule « vide » : rien à contrôler');
+
+/* toutes les lignes FMS des deux gabarits remplies de leur texte de methode
+   (colonne « Contenu de la cellule Saisie ») : aucune regle ne bloque */
+function gabaritTextes(fichier, titre){
+  const l = fs.readFileSync(path.join(RACINE, fichier), 'utf8').replace(/\r\n/g, '\n').split('\n');
+  const d = l.findIndex(x=> titre.test(x)), out = {};
+  let k = d + 1;
+  while(k < l.length && !/^\s*\|/.test(l[k])) k++;
+  for(k += 2; k < l.length && /^\s*\|/.test(l[k]); k++){
+    const c = l[k].trim().replace(/^\||\|$/g, '').split('|').map(x=> x.trim());
+    out[c[0]+'|'+c[1]] = c[2];
+  }
+  return out;
+}
+[['airbus', 'A20N', gabaritTextes('briefing.md', /^###\s+2\.5\b/)], ['a380', 'A388', gabaritTextes('page_A380-800_FMS.md', /^##\s+15\./)]]
+  .forEach(([f, type, textes])=>{
+    const la = alertes({ feuille:true, values:{ type:type }, fmsFeuille:feuilleFms(f, textes) });
+    const b = la.filter(a=> a.gravite === 'bloquant' && a.champs.some(c=> /^(airbus|a380)\./.test(c.id)));
+    egal(b.length, 0, f+' : lignes FMS en texte d\'attente du gabarit, aucune alerte bloquante ('+b.map(a=> a.regle).join(' ')+')');
+  });
+
+/* ------------------------------------------------------------
+   1 ter · FEUILLE REV 37 SK2801 CHARGEE SEULE
+   Lue par le parseur et la section SAISIE FMS de la page, sans OFP.
+------------------------------------------------------------ */
+{
+  console.log('· feuille SK2801 EKCH-LPPT (REV 37) chargée seule');
+  const vm = require('vm');
+  const bac = { console:{ log(){}, info(){}, warn(){}, error(){} }, window:{} };
+  vm.createContext(bac);
+  ['js/data/registre_champs.js', 'js/data/fields.js', 'js/data/fms_types.js', 'js/parser/registre.js', 'js/parser/labels.js',
+   'js/parser/validate.js', 'js/parser/tables.js', 'js/parser/extract.js', 'js/fms.js']
+    .forEach(f=> vm.runInContext(fs.readFileSync(path.join(RACINE, f), 'utf8'), bac));
+  bac.__t = fs.readFileSync(path.join(RACINE, 'archives/feuille_simbrief_SK2801_EKCH_LPPT_REV37.md'), 'utf8');
+  const vals = vm.runInContext('extractValues(__t)', bac);
+  const etat = vm.runInContext('({ nonReconnues, sectionsAbsentes, s:saisieFms(__t, fmsSectionMotif("airbus")) })', bac);
+  const auto = {}; Object.keys(vals).forEach(k=> auto[k] = 1);
+  ok(etat.s && etat.s.rows.length === 39, 'SK2801 : section SAISIE FMS A20N lue, 39 lignes');
+  const la = alertes({ values:vals, auto:auto, rev:vals, feuille:true, fmsFeuille:etat.s ? etat.s.rows : null,
+                       nonReconnues:etat.nonReconnues, sectionsAbsentes:etat.sectionsAbsentes });
+  const c = A.ctrlCompte(la);
+  console.log('  '+c.bloquant+' bloquante(s), '+c.avertissement+' avertissement(s), '+c.info+' info(s) · '+la.map(a=> a.regle).join(' '));
+  egal(c.bloquant, 0, 'SK2801 chargée seule : aucune alerte bloquante');
+  egal((de(la, 'coord_format')[0] || {}).gravite, 'info', 'SK2801 : « format 0911N/12434, sinon vide » en info, en attente de l\'OFP');
+}
 
 /* ------------------------------------------------------------
    2 · LES DEUX FIXTURES, IMPORTEES PROPREMENT

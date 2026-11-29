@@ -19,6 +19,13 @@
    rev (valeurs lues dans la feuille), ofp (OFP normalise), vals (cases
    que l'OFP fournit), famille, type, fms (lignes FMS du type), feuille,
    vol, nonReconnues, sectionsAbsentes, sectionFms, maintenant.
+------------------------------------------------------------
+   REGLE DE FORMAT SUR UNE LIGNE FMS : toujours par ctrlFmsCellule.
+   Une cellule de la feuille REV peut porter un texte d'attente du
+   gabarit (« format 0911N/12434, sinon vide », « SID de l'OFP ») : elle
+   n'est ni validee ni bloquante, au plus une info « en attente de
+   l'OFP ». Seule une cellule qui ressemble a la valeur attendue, ou une
+   valeur venue de l'OFP, est controlee.
 ============================================================ */
 /* cycle AIRAC en vigueur a une date : cycles de 28 jours depuis
    l'AIRAC 2401 (25/01/2024) ; numero dans l'annee de mise en vigueur */
@@ -32,6 +39,19 @@ function cycleAirac(date){
 }
 const ctrlKg = n=> n === null || n === undefined ? '?' : String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ')+' kg';
 const CTRL_COORD = /^\d{4}[NS]\/\d{5}W?$/;
+
+/* Etat d'une ligne FMS pour une regle de format.
+   l : ligne de ctx.fms ; ressemble(v) : la valeur a-t-elle la forme de
+   ce que la regle controle ? Rend { etat, valeur } :
+     'vide'    rien, « vide » ou NIL : rien a controler ;
+     'valeur'  valeur de l'OFP, ou cellule REV qui ressemble : a controler ;
+     'attente' cellule REV qui ne ressemble pas : texte d'attente. */
+function ctrlFmsCellule(l, ressemble){
+  const v = String(l && l.cell != null ? l.cell : '').replace(/^contrôle\s*:\s*/, '').trim();
+  if(!v || v === 'vide' || v === 'NIL') return { etat:'vide', valeur:v };
+  if(l.source === 'OFP' || ressemble(v)) return { etat:'valeur', valeur:v };
+  return { etat:'attente', valeur:v };
+}
 
 const CONTROLES = [
   /* ---------- structure ---------- */
@@ -156,16 +176,22 @@ const CONTROLES = [
     } },
 
   /* ---------- coordonnees ---------- */
+  /* controlee seulement si la cellule ressemble a une coordonnee (chiffre
+     en tete, N ou S) ou vient de l'OFP ; un texte d'attente de la feuille
+     (« format 0911N/12434, sinon vide ») donne au plus une info */
   { id:'coord_format', gravite:'bloquant',
     alertes: ctx=>{
       const l = ctx.fms.find(x=> /coordonn/i.test(x.champ));
-      if(!l || !l.cell || l.cell === 'NIL' || l.cell === 'vide') return [];
-      const v = l.cell.replace(/^contrôle\s*:\s*/, '');
-      const faux = v.split(/\s+/).filter(p=> !CTRL_COORD.test(p));
+      if(!l) return [];
+      const c = ctrlFmsCellule(l, v=> /^\d/.test(v) && /[NS]/.test(v));
+      if(c.etat === 'vide') return [];
+      if(c.etat === 'attente')
+        return [{ gravite:'info', message:'Points en coordonnées : en attente de l\'OFP (« '+c.valeur+' »).', champs:[l.id] }];
+      const faux = c.valeur.split(/\s+/).filter(p=> !CTRL_COORD.test(p));
       return faux.length ? [{ message: 'Point'+(faux.length > 1 ? 's' : '')+' en coordonnées hors du format ddmmN/dddmm : '+faux.join(' ')+'.', champs:[l.id] }] : [];
     } }
 ];
 
 if(typeof module !== 'undefined' && module.exports){
-  module.exports = { CONTROLES, cycleAirac };
+  module.exports = { CONTROLES, cycleAirac, ctrlFmsCellule };
 }

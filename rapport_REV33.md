@@ -712,7 +712,7 @@ Consignes `consignes_claude_code_registre_alertes_diagnostic.md`, trois lots, tr
 | `airac_perime` | avertissement | cycle AIRAC de l'OFP différent du cycle en vigueur |
 | `ofp_ancien` | info | OFP généré il y a plus de 12 h |
 | `eobt_passe` | info | EOBT de l'OFP passé de plus d'une heure |
-| `coord_format` | bloquant | point en coordonnées hors du format `ddmmN/dddmm` |
+| `coord_format` | bloquant | point en coordonnées hors du format `ddmmN/dddmm`. Correctif du 29/11/2026 (`?v=54`) : contrôlé seulement si la cellule ressemble à une coordonnée (chiffre en tête, N ou S) ou vient de l'OFP ; un texte d'attente de la feuille (« format 0911N/12434, sinon vide ») donne une info « en attente de l'OFP ». Toute règle de format sur une ligne FMS passe par `ctrlFmsCellule`. Feuille REV 37 SK2801 seule : 0 bloquante, 1 info |
 
 **Choix faits sans la consigne**
 
