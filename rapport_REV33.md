@@ -814,3 +814,18 @@ Consigne du 29/11/2026. Jeton de cache `?v=58`.
 |---|---|
 | Tests Node | **passé** : `diagnostic` 47 (section après l'extrait ; dix lignes dans l'ordre ; chaîne, nombre, objet vide, chemin absent ; aller-retour JSON du stockage ; OFP sans repères ; OFP en livres : repère brut 12180, masse convertie à part ; DLH860 et N388SB : chaque ligne égale à la valeur du JSON ; page vide : six sections, sans repères), `controles` 127, `ofp_decode` 1141, `registre` 759, 0 échec |
 | Page, Chrome sans fenêtre | **passé** : sans OFP, section absente ; import DLH860 : dix lignes après l'extrait (`"473"`, `"2858"`, `"5525"`, `"61657"`, `"66952"`, `"64094"`, `"46"`, `"35000"`, `"08L"`, `"22R"`) ; page rechargée : identiques ; OFP enregistré sans repères puis page rechargée : dix lignes « non gardé ». Aucune erreur console |
+
+## Grille de Valeurs du vol alignée
+
+Consigne du 29/11/2026. Jeton de cache `?v=59`.
+
+- Cause : chaque case était une colonne flex dont le champ était poussé vers le bas (`margin-top:auto`). Un badge « REV x » ou « OFP x » sous le champ le faisait remonter, et la rangée se décalait.
+- Chaque case est désormais une grille à trois rangs fixes : libellé sur deux lignes (30 px, texte aligné en bas), champ, ligne de comparaison (17 px), réservée même vide. Les cellules de la grille sont alignées en haut (`align-items:start`). Les pastilles REV et OFP du libellé restent en ligne avec son texte. Leur hauteur de ligne passe à 11 px, sinon leur décalage d'1 px faisait déborder un libellé de deux lignes.
+- Le badge de comparaison tient sur une ligne (texte coupé avec « … » s'il est trop long) ; sa valeur entière est dans son titre.
+- La grille des chaînes d'équipement (§0.2 bis) prend la même structure.
+- Onglets FMS : pas de badges de comparaison, et pas de grille de cases (listes par page MCDU en colonnes). Inchangés.
+
+| Contrôle | Résultat |
+|---|---|
+| Page, Chrome sans fenêtre | Feuille SK2801, ZFW saisi à la main, import simulé de DLH860 : 33 badges « REV x », 1 « OFP x ». Avant (`v58`) : 9, 10, 8 et 11 rangées désalignées à 1920, 1440, 1200 et 900 px, cases de 57 à 93 px. Après : 0 rangée désalignée à ces quatre largeurs (7, 6, 4 et 5 colonnes), bas des libellés, haut et bas des champs identiques dans chaque rangée, toutes les cases à 93 px, aucun libellé au-delà de deux lignes, hauteur inchangée après un clic sur un badge, pas de défilement horizontal, aucune erreur console. Captures à 1440 et 900 px vérifiées |
+| Tests Node | **passé** : `controles` 127, `diagnostic` 47, `ofp_decode` 1141, `registre` 759, 0 échec |

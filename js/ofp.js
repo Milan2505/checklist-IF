@@ -799,9 +799,10 @@ function ofpPaintValeurs(){
     const r = cmp[k].src === 'REV';
     b.className = 'fld-cmp'+(r ? ' rev' : '');
     b.setAttribute('data-src', cmp[k].src);
-    b.title = r ? 'Valeur annoncée par la feuille REV : toucher pour la rétablir'
-                : 'Valeur calculée par SimBrief : toucher pour la reprendre';
     b.textContent = cmp[k].src+' '+ofpAffiche(k, cmp[k].v);
+    /* le badge tient sur une ligne (style.css) : la valeur entiere est dans le titre */
+    b.title = b.textContent+(r ? ' : valeur annoncée par la feuille REV, toucher pour la rétablir'
+                               : ' : valeur calculée par SimBrief, toucher pour la reprendre');
   });
   if(!vals){ el.ofpBilan.hidden = true; el.ofpBilan.textContent = ''; return; }
   const b = ofpBilan(ofpEtat(), vals, ofpCles(), rev);

@@ -72,18 +72,20 @@ header{
   font-family:var(--display);font-size:14px;letter-spacing:.16em;text-transform:uppercase;
   margin:0;padding:13px 14px;border-bottom:1px solid var(--line);color:var(--muted);font-weight:600;
 }
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px;padding:12px;align-items:stretch}
-/* Les libelles du formulaire n'ont pas tous la meme longueur : « Passagers »
-   tient sur une ligne, « Indicatif d'appel ATC » sur deux. Le champ suivait le
-   bas du libelle, donc deux cases voisines ne demarraient pas a la meme
-   hauteur. La case est desormais poussee au bas de sa rangee : les libelles
-   s'alignent par le haut, les champs par le bas, quelle que soit la casse. */
-.fld{display:flex;flex-direction:column;min-width:0}
-.fld label{display:block;font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin-bottom:4px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:9px;padding:12px;align-items:start}
+/* Chaque case a la meme structure, en trois rangs de hauteur fixe :
+   libelle sur deux lignes, texte en bas (« Passagers » tient sur une ligne,
+   « Indicatif d'appel ATC » sur deux) ; le champ ; la ligne de comparaison
+   (« REV x » ou « OFP x », js/ofp.js), reservee meme vide. Les cases d'une
+   rangee commencent donc toutes au meme niveau, badge ou pas. Les badges REV
+   et OFP du libelle restent en ligne avec son texte. */
+.fld{display:grid;grid-template-rows:30px auto 17px;row-gap:4px;min-width:0}
+.fld label{grid-row:1;align-self:end;display:block;font-family:var(--mono);font-size:10px;line-height:15px;
+  letter-spacing:.08em;color:var(--muted);text-transform:uppercase;margin:0}
 .fld input{
+  grid-row:2;
   width:100%;background:#0A1319;border:1px solid var(--line);color:var(--cyan);
   font-family:var(--mono);font-size:14px;padding:8px 9px;border-radius:7px;min-height:38px;
-  margin-top:auto;
 }
 .fld input:focus{outline:none;border-color:var(--cyan)}
 /* groupes de saisie du panneau */
@@ -99,7 +101,7 @@ header{
    gris : la valeur vient de la feuille. Le titre de l'input porte la phrase
    complete. */
 .fld.auto label::after{content:"REV";margin-left:6px;font-size:9px;letter-spacing:.09em;color:var(--muted);
-  border:1px solid #2b3d47;border-radius:20px;padding:0 6px;vertical-align:1px}
+  border:1px solid #2b3d47;border-radius:20px;padding:0 6px;line-height:11px;vertical-align:1px}
 /* REV 26 · NIL — donnee qui n'a jamais existe. Elle est REMPLIE : elle ne se
    masque pas et ne se vide pas, une case vide dit qu'on n'a pas rempli, NIL dit
    qu'il n'y avait rien a remplir. Elle perd seulement la couleur des valeurs
@@ -113,7 +115,7 @@ header{
 /* valeur importee de l'OFP SimBrief (js/ofp.js) : petit badge du style
    « identite » des blocs aeroport, retire des que la case est modifiee */
 .fld.ofp label::after{content:"OFP";margin-left:6px;font-size:9px;letter-spacing:.09em;color:var(--cyan);
-  border:1px solid #24414e;border-radius:20px;padding:0 6px;vertical-align:1px}
+  border:1px solid #24414e;border-radius:20px;padding:0 6px;line-height:11px;vertical-align:1px}
 /* Pilot ID garde, sous la barre de boutons : « Pilot ID 1312837 · modifier » */
 .ofp-pilote{margin:-4px 0 8px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
 .ofp-pilote b{color:var(--txt);font-weight:500}
@@ -125,8 +127,9 @@ header{
 /* badge de comparaison sous la case : « OFP x » sous une valeur REV ou
    saisie (un clic reprend l'OFP), « REV x » en gris, plus discret, sous une
    valeur OFP dont la feuille differe (un clic retablit la feuille) */
-.fld-cmp{align-self:flex-start;margin-top:4px;font-family:var(--mono);font-size:10.5px;letter-spacing:.04em;
-  color:var(--cyan);background:transparent;border:1px solid #24414e;border-radius:20px;padding:1px 8px;cursor:pointer}
+.fld-cmp{grid-row:3;justify-self:start;align-self:start;height:17px;margin:0;font-family:var(--mono);font-size:10.5px;
+  line-height:15px;letter-spacing:.04em;white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis;
+  color:var(--cyan);background:transparent;border:1px solid #24414e;border-radius:20px;padding:0 8px;cursor:pointer}
 .fld-cmp:hover,.fld-cmp:focus-visible{border-color:var(--cyan);outline:none}
 .fld-cmp.rev{color:var(--muted);border-color:#2b3d47}
 .fld-cmp.rev:hover,.fld-cmp.rev:focus-visible{border-color:var(--muted);color:var(--txt)}
