@@ -137,12 +137,17 @@ function zonesCartouche(lines, read){
    (Variante, Profils) compte s'il porte une valeur.
 ------------------------------------------------------------ */
 const VIDE_FEUILLE = /^(?:|—|-|–|auto|\.\.\.|…)$/i;
+/* REV 39 · AUTO est une valeur pour les trois Profils (auto:true au
+   registre), et pour eux seuls : Variante en AUTO reste un manque. */
+const AUTO_FEUILLE = /^auto$/i;
 function valeursRev39(read){
-  const vals = read.vals, lues = {};
+  const vals = read.vals, lues = {}, autoAdmis = {};
+  FEUILLE_REV39.forEach(f=>{ if(f.auto && f.sansCase) autoAdmis[f.sansCase] = 1; });
   read.rows.forEach(r=>{
     if(!r.unknown) return;
     const k = sansCaseConnu(r.label);
-    if(k && r.raw && !VIDE_FEUILLE.test(r.raw.trim())) lues[k] = r.raw;
+    const v = String(r.raw || '').trim();
+    if(k && v && (!VIDE_FEUILLE.test(v) || (autoAdmis[k] && AUTO_FEUILLE.test(v)))) lues[k] = r.raw;
   });
   return FEUILLE_REV39.map(f=> Object.assign({}, f, {
     lue: f.cle ? vals[f.cle] !== undefined : lues[f.sansCase] !== undefined

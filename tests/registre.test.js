@@ -170,6 +170,33 @@ egal(es.cartouche.resolues+'/'+es.cartouche.total, '12/14', 'REV 39 : porte et p
 egal(es.cartouche.missing.join(', '), 'Profil de croisière, Porte arrivée', 'REV 39 : manques nommés');
 egal(es.cartouche.missingKeys.join(', '), 'profil de croisiere, portearr', 'REV 39 : manques par clé');
 egal(sansPorte.portearr, undefined, 'REV 39 : porte vide non remplie');
+/* consigne 008 · AUTO est une valeur pour les trois Profils, et pour eux
+   seuls (briefing §0) : forme de la feuille EZY1805 LFBD-LFML REV 39 */
+const F39auto = F39.replace('| 250/300/78 |', '| AUTO |').replace('| CI 19 |', '| AUTO |')
+                   .replace('| 78/300/250 |', '| AUTO |').replace('| Porte arrivée | T1 |', '| Porte arrivée | NIL |');
+P.api.extractValues(F39auto);
+const ea = P.api.etat();
+egal(ea.cartouche.resolues+'/'+ea.cartouche.total, '14/14', 'REV 39 : trois Profils à AUTO, 14/14');
+egal(ea.cartouche.missing.join(', '), '', 'REV 39 : Profils à AUTO, aucun manque');
+egal(ea.cartouche.unknown.length + ea.nonReconnues.length, 0, 'REV 39 : Profils à AUTO, aucun libellé inconnu');
+P.api.extractValues(F39auto.replace('| Profil de descente (Descent) | AUTO |', '| Profil de descente (Descent) | auto |'));
+egal(P.api.etat().cartouche.resolues, 14, 'REV 39 : « auto » en minuscules accepté sur un Profil');
+P.api.extractValues(F39auto.replace('| A20N CFM |', '| AUTO |'));
+const ev = P.api.etat();
+egal(ev.cartouche.resolues+'/'+ev.cartouche.total, '13/14', 'REV 39 : Variante à AUTO reste un manque, 13/14');
+egal(ev.cartouche.missing.join(', '), 'Variante ou cellule', 'REV 39 : Variante à AUTO nommée en manque');
+P.api.extractValues(F39auto.replace('| Profil de croisière (Cruise) | AUTO |', '| Profil de croisière (Cruise) | |'));
+egal(P.api.etat().cartouche.missing.join(', '), 'Profil de croisière', 'REV 39 : Profil vide reste un manque');
+P.api.extractValues(F39auto.replace('| Profil de croisière (Cruise) | AUTO |', '| Profil de croisière (Cruise) | — |'));
+egal(P.api.etat().cartouche.missing.join(', '), 'Profil de croisière', 'REV 39 : Profil à « — » reste un manque');
+/* la feuille réelle, quand elle est là (Claude outputs/, hors git) */
+const FEZY = 'Claude outputs/feuille_EZY1805_LFBD-LFML_REV39.md';
+if(fs.existsSync(path.join(RACINE, FEZY))){
+  P.api.extractValues(lire(FEZY));
+  const ez = P.api.etat();
+  egal(ez.formatLu, 'rev39', 'EZY1805 REV 39 : format lu');
+  egal(ez.cartouche.resolues+'/'+ez.cartouche.total, '14/14', 'EZY1805 REV 39 : 14/14 ('+ez.cartouche.missing.join(', ')+')');
+} else console.log('· '+FEZY+' absente : contrôle sur la feuille réelle SAUTÉ');
 const sansTitres = P.api.extractValues(F39.replace('## ② Portes', '## Portes'));
 ok(P.api.etat().sectionsAbsentes.some(s=> s.id === 'c2' && s.cases.join(' ') === ''), 'REV 39 : titre des portes modifié, cartouche ② signalé');
 /* une feuille REV 38 complète se charge comme avant (REV 37 des archives) */

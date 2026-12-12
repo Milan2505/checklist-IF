@@ -136,6 +136,9 @@ function sansCaseConnu(label){
    chaque case »). cle : case de la page ; null pour un reglage du
    formulaire sans case (sansCase : sa forme connue). Les quatorze valeurs
    jugent bandeau, pastille et toast d'une feuille REV 39.
+   auto:true · `AUTO` est une valeur (briefing §0, consigne 008) : SimBrief
+   prend le profil de la compagnie et la page le relit dans l'OFP. Les
+   trois Profils seulement ; ailleurs, AUTO reste une cellule vide.
 ------------------------------------------------------------ */
 const FEUILLE_REV39 = [
   { section:'0.1', libelle:'Compagnie aérienne',       cle:'airline' },
@@ -146,9 +149,9 @@ const FEUILLE_REV39 = [
   { section:'0.1', libelle:'Heure de départ (EOBT)',   cle:'eobt' },
   { section:'0.2', libelle:'Type d\'aéronef',          cle:'type' },
   { section:'0.2', libelle:'Variante ou cellule',      cle:null, sansCase:'variante ou cellule' },
-  { section:'0.2', libelle:'Profil d\'ascension',      cle:null, sansCase:'profil d ascension' },
-  { section:'0.2', libelle:'Profil de croisière',      cle:null, sansCase:'profil de croisiere' },
-  { section:'0.2', libelle:'Profil de descente',       cle:null, sansCase:'profil de descente' },
+  { section:'0.2', libelle:'Profil d\'ascension',      cle:null, sansCase:'profil d ascension',  auto:true },
+  { section:'0.2', libelle:'Profil de croisière',      cle:null, sansCase:'profil de croisiere', auto:true },
+  { section:'0.2', libelle:'Profil de descente',       cle:null, sansCase:'profil de descente',  auto:true },
   { section:'0.2', libelle:'Indicatif d\'appel ATC',   cle:'callsign' },
   { section:'c2',  libelle:'Porte départ',             cle:'portedep' },
   { section:'c2',  libelle:'Porte arrivée',            cle:'portearr' }
