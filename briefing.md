@@ -516,6 +516,7 @@ Référence. On y va chercher, on ne la lit pas d'un bout à l'autre.
 Ordre, libellés et valeurs par défaut relevés sur `dispatch.simbrief.com`, affichage français `[FORM]`. Le libellé anglais suit entre parenthèses.
 
 ⚠ **REV 39 : la feuille ne recopie plus que le §0.1 et le §0.2**, les douze champs visibles de Flight Info et d'Aircraft Info. Les sections §0.2 bis à §0.10 décrivent les réglages enregistrés du formulaire (bouton Save Defaults) : ils se vérifient une fois, ils ne se retapent pas à chaque vol, et la feuille ne les porte plus. Les entrées facultatives (§0.4) et le carburant (§0.5) restent en AUTO : l'OFP les calcule, la page les lit.
+⇒ **Les trois profils du §0.2 peuvent sortir à `AUTO` dans une feuille REV 39**, et ce sont les seuls champs de la feuille où `AUTO` est une valeur. SimBrief prend alors le profil de la compagnie, et la page relit le profil retenu dans l'OFP. En choisir un à la place de SimBrief, sans source, serait une valeur inventée (§A.3 règle 14).
 
 ⚠ **ORDRE GELÉ : 74 champs, relevés sur capture le 24/08/2026.** Le §0 se lit dans l'ordre de l'écran, section par section et champ par champ, **sans exception**. Une feuille de temps 1 se remplit en descendant la page : tout écart entre l'ordre du dossier et l'ordre de la page fait sauter des cases. **Ce tableau fait foi, pas la mémoire.**
 
