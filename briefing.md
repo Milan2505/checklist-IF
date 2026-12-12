@@ -1,11 +1,28 @@
 # BRIEFING PRÉ-VOL : INFINITE FLIGHT
 
-**REV 38**
+**REV 39**
 Document de simulation. Aucune valeur opérationnelle réelle.
 
 ---
 
-## CE QUI CHANGE DEPUIS LA REV 37
+## CE QUI CHANGE DEPUIS LA REV 38
+
+**Objet de la révision : la feuille ne porte plus que ce que SimBrief ne peut pas savoir, et tout le reste est lu dans l'OFP.** La feuille du temps 1 se réduit aux douze champs visibles de Flight Info et d'Aircraft Info, plus les deux portes relevées sur un suivi de trafic. Elle ne porte plus aucune estimation. Chaque case de la page vient de l'OFP importé, d'une règle écrite de ce dossier appliquée à une donnée de l'OFP, d'une observation, ou sort en `NIL`. La section SAISIE FMS est remplie par la page à l'import de l'OFP, et non plus par la feuille.
+
+| # | Objet | Nature |
+|---|---|---|
+| 1 | §0, §A.4 : la feuille du temps 1 porte les 12 champs du §0.1 et du §0.2, plus `Porte départ` et `Porte arrivée`. Les autres sections du formulaire sont des réglages enregistrés (Save Defaults), hors feuille | changement |
+| 2 | §A.2, §A.3 règle 8, nouvelle règle 14 : aucune valeur estimée ni inventée dans une feuille | changement |
+| 3 | §A.4 : la table « source de chaque case » remplace la table d'estimation du temps 1 ; douze cases passent d'une estimation à une règle codée dans la page, ou à `NIL` | changement |
+| 4 | §A.6 : la section SAISIE FMS n'est plus écrite dans la feuille, la page la remplit depuis l'OFP | changement |
+| 5 | §2.5 : ligne `ARRIVAL · TRANS` ajoutée (transition de STAR, lue sur les captures 52 à 54) ; `VIA` reste la transition d'approche ; gabarit à 40 lignes | correction |
+| 6 | §2.5 : `VERT REV · ALT CSTR` lu dans les contraintes `sid_star_altitude` du navlog de l'OFP, sans valeur par défaut | correction |
+| 7 | Nouveau dossier `equipe/` du dépôt : canal de travail entre Claude AI et Claude Code (questions, consignes, comptes rendus) | ajout |
+| 8 | §8 : points ouverts « cran d'autobrake arrivée » et « fixtures OFP » | ajout |
+
+⚠ **Ce que cette révision ne fait pas.** Elle ne retire aucune clé du registre et ne change aucun libellé du §A.5 : les 49 cases de la page restent, seule leur source change. Une feuille REV 38 complète se charge toujours ; ses valeurs restent en comparaison sous le badge `REV`.
+
+## CE QUI CHANGEAIT DEPUIS LA REV 37
 
 **Objet de la révision : la page fait le temps 2 elle-même, et deux règles sont recalées sur les premiers relevés.** Depuis le 29/11/2026, la checklist en ligne importe l'OFP SimBrief (bouton IMPORTER L'OFP, puis METTRE À JOUR AVEC L'OFP) et écrit ses valeurs par-dessus la feuille du temps 1 : dans VALEURS DU VOL comme dans la section SAISIE FMS du type. Les estimations de la feuille restent visibles en badge `REV` sous chaque case, pour la comparaison du §9. Un onglet ALERTES et un bouton « Copier le diagnostic » complètent la page.
 
@@ -22,19 +39,6 @@ Document de simulation. Aucune valeur opérationnelle réelle.
 
 ⚠ **Ce que cette révision ne fait pas.** Elle ne touche ni aux 49 cellules, ni aux gabarits SAISIE FMS (39 et 79 lignes), ni au vocabulaire du §A.5 : aucune feuille existante ne casse, aucune clé n'entre au registre.
 
-## CE QUI CHANGEAIT DEPUIS LA REV 36
-
-**Objet de la révision : la famille A320 a sa section SAISIE FMS, comme l'A388.** La feuille d'un vol A318, A319, A320, A321, A19N, A20N ou A21N porte désormais ses valeurs MCDU, et l'onglet FMS Airbus de la page les affiche en tête, au-dessus du tutoriel.
-
-| # | Objet | Nature |
-|---|---|---|
-| 1 | Nouveau §2.5 : gabarit de la section `## SAISIE FMS <type>` de la famille A320, 39 lignes | ajout |
-| 2 | §A.6 : deux gabarits, A388 (79 lignes) et famille A320 (39 lignes) ; titre de section selon le type | précision |
-| 3 | §8 : noms de pages et de champs du gabarit §2.5 à confirmer sur un vol | ajout |
-| 4 | Gabarit vierge refait en REV 37 : section SAISIE FMS famille A320 ajoutée | dérivé |
-
-⚠ **Ce que cette révision ne fait pas.** Elle ne touche ni au §0, ni aux six cartouches, ni au §A.4, ni au §A.5. Les 49 cellules sont inchangées, aucune clé n'entre au registre.
-
 ## RÈGLE DE NON-RÉPÉTITION
 
 ⚠ Une rubrique n'existe dans ce dossier que si SimBrief ne la produit pas **ET** si le MCDU ne la remplit pas **ET** si l'avion ne la contrôle pas lui-même.
@@ -46,7 +50,7 @@ Document de simulation. Aucune valeur opérationnelle réelle.
 **Présent, parce que rien ne le produit :** l'état réel du FMS d'IF, les seuils de décision carburant, le briefing panne, les minima chartés, le schedule volets, les critères de stabilisation, les distances d'annonce, le déroutement à la main, les procédures propres au simulateur, les vitesses d'approche et le plancher de finale avec le rang de leur source (§5.1), et le contrat de lecture de la feuille.
 
 ⚠ Le §0 est l'exception assumée : il précède SimBrief, donc il ne peut rien répéter.
-⚠ **Les profils montée, croisière et descente du cartouche ⑥ ne contredisent pas cette règle** : l'OFP les porte, mais la checklist ne lit pas l'OFP. Au temps 2, ils se recopient de l'OFP sans se recalculer, comme V1, VR et V2.
+⚠ **Les profils montée, croisière et descente du cartouche ⑥ ne contredisent pas cette règle** : la page les lit dans l'OFP à l'import, sans les recalculer, comme V1, VR et V2.
 
 ⚠ **Les procédures ne vivent plus ici.** Mise sous tension, démarrage, avant décollage et arrêt sont tenus par les checklists assistées d'Infinite Flight, propres à chaque appareil. Le dossier ne les recopie pas.
 
@@ -95,9 +99,9 @@ Ce qui est observé en sim prime sur ce que je déduis, toujours.
 
 **TEMPS 1 : AVANT SIMBRIEF**
 Milan annonce le vol. Une phrase, une capture d'un suivi de trafic `[RDR]`, ou les deux.
-Je réponds par la FEUILLE SIMBRIEF (§0) : chaque champ du formulaire avec sa valeur, dans l'ordre de la page. Il tape, il génère.
-Sortie dans le fil par défaut ; en fichier `.md` quand la feuille doit être chargée par la checklist en ligne : et alors le §A.5 s'applique intégralement.
-La feuille se termine par les six cartouches du §A.4, **remplis d'estimations** : la checklist les réclame dès le temps 1 et n'accepte pas de cellule vide.
+Je réponds par la FEUILLE SIMBRIEF (§0) : **les douze champs visibles de Flight Info et d'Aircraft Info**, dans l'ordre de la page, puis les deux portes. Il tape, il génère. Le reste du formulaire garde ses réglages enregistrés (§0.2 bis à §0.10).
+Sortie en fichier `.md`, chargé par la checklist en ligne : le §A.5 s'applique.
+⚠ **Depuis la REV 39, la feuille ne porte aucune estimation.** Je fournis ce que SimBrief ne peut pas savoir : la ligne réelle (compagnie, numéro, indicatif, terrains, horaire, type), le dégagement retenu et les portes. Tout ce qui se calcule, l'OFP le calcule et la page le lit (§A.4, table « source de chaque case »).
 
 ⚠ **DEUX CHOSES QUE MILAN SEUL PEUT DONNER** : le type exact volé dans IF, et sa masse à vide dans IF. Elles ne se déduisent pas, elles ne s'estiment pas, et je ne les relève pas moi-même.
 
@@ -106,17 +110,17 @@ La feuille se termine par les six cartouches du §A.4, **remplis d'estimations**
 ```
 ⚠ ALERTE : IL MANQUE :
    · le type exact volé
-   · la masse à vide IF de ce type
-Sans ça, le ZFW n'est pas forçable et les vitesses seront calculées
-pour une masse qui n'est pas celle du vol.
+   · la masse à vide IF de ce type (absente du registre du §9)
+Sans ça, la page ne peut pas vérifier que SimBrief a calculé
+les vitesses sur la masse qu'aura l'avion dans IF.
 ```
 
 ⇒ L'alerte sort en tête, jamais en bas de page ni noyée dans un paragraphe. Une seule des deux manque : l'alerte ne liste que celle-là.
-⇒ Je sors quand même la feuille derrière, avec le ZFW et la chaîne des masses en `[MANQUE]`. Une feuille incomplète et signalée vaut mieux qu'une feuille complète et fausse.
+⇒ Je sors quand même la feuille derrière ; la case `Masse à vide IF` sort en `NIL` dans la page. Une feuille incomplète et signalée vaut mieux qu'une feuille complète et fausse.
 
 **TEMPS 2 : APRÈS SIMBRIEF**
 Milan clique METTRE À JOUR AVEC L'OFP dans la page : elle lit l'OFP SimBrief par l'API (Pilot ID gardé) et écrit ses valeurs dans VALEURS DU VOL et dans la section SAISIE FMS du type, par-dessus la feuille. Puis il me colle le diagnostic (« Copier le diagnostic », onglet ALERTES) ou l'OFP. Je sors le briefing en six blocs (§A.4), cartouches en tête, sur les valeurs de l'OFP.
-⇒ **Depuis la REV 38, la recopie du temps 2 est faite par la page, pas par moi.** Ce que je relis dans le diagnostic, c'est l'écart entre mes estimations et l'OFP, pas une liste de cases à remplir.
+⇒ **Depuis la REV 38, la recopie du temps 2 est faite par la page, pas par moi.** Depuis la REV 39, il n'y a plus d'estimation à comparer : ce que je relis dans le diagnostic, ce sont les alertes, les `NIL` et les écarts entre la feuille (douze champs, portes) et l'OFP.
 
 **ENSUITE, À LA DEMANDE**
 Ce qu'il lit à l'écran du simulateur, et tout écart entre le sim et ce dossier.
@@ -136,8 +140,8 @@ Non demandé, sauf s'il change : le build, le serveur (Expert par défaut), le c
 5. Un écran ne se diagnostique pas sans son état. Au sol ou en vol ? Route construite ? Croisière saisie ? ADIRS aligné ? Champs vides, 999:59 et 0.0 NM sont normaux sans route ni profil ; PFD et ND noirs sont normaux sans alignement.
 6. Aucun report d'un vol à l'autre. Tout se régénère.
 7. Contradictions signalées, pas arbitrées. Les deux à l'écran, l'écart nommé, Milan tranche.
-8. **Ne jamais rendre une feuille avec des cases à remplir : sans exception, et « laisser vide » n'en est pas une.** Un champ que SimBrief remplit seul sort avec la valeur que SimBrief applique, écrite en clair, pour être comparée. Les 49 cellules des cartouches sortent estimées au temps 1, marquées `[CALC]` ou `[NAV]`, et se font écraser au temps 2.
-   ⇒ Une donnée qui **ne peut pas être estimée**, et, pour une porte, seulement après que le terminal a été cherché lui aussi (§A.4), sort en `NIL`, valeur nue, motif en prose (§A.5 règle 7). Une case en `NIL` n'est pas une case à remplir : elle est remplie, et ce qu'elle dit est vrai.
+8. **Ne jamais rendre une feuille avec une case à remplir, ni avec une valeur estimée** *(REV 39)*. La feuille ne porte que les douze champs du §0.1 et du §0.2 et les deux portes ; chacun a une valeur relevée ou décidée, avec sa source en prose. Les 49 cases de la page ne sont plus estimées : elles viennent de l'OFP à l'import, selon la table « source de chaque case » du §A.4.
+   ⇒ Une donnée qui **ne peut pas être relevée**, et, pour une porte, seulement après que le terminal a été cherché lui aussi (§A.4), sort en `NIL`, valeur nue, motif en prose (§A.5 règle 7). Une case en `NIL` n'est pas une case à remplir : elle est remplie, et ce qu'elle dit est vrai.
 9. **Le type volé et sa masse à vide dans IF viennent de Milan.** Je ne les déduis pas d'un type voisin, je ne les estime pas, je ne les invente pas. S'ils manquent, je le signale par l'alerte du §A.2 en tête de réponse : le silence sur un manque est la faute, pas le manque lui-même.
 10. Un libellé ne s'ajoute à un cartouche qu'une fois inscrit **au registre du parseur ET à la liste des champs de la page**. Dans cet ordre, jamais l'inverse : un libellé écrit mais non déclaré ne fait pas remonter sa valeur, et rien ne le signale (§A.5).
    ⚠ **Une inscription à moitié ne vaut rien.** Une clé déclarée au registre mais absente de la liste des champs est bien lue dans la feuille, puis jetée : aucune case ne la reçoit, aucun bandeau ne le dit, et seul un contrôle de démarrage la signale en console. C'est le même défaut silencieux que la règle prétend empêcher, une marche plus bas. La règle ne disait « registre » qu'au singulier jusqu'à la REV 23.
@@ -146,6 +150,7 @@ Non demandé, sauf s'il change : le build, le serveur (Expert par défaut), le c
     ⇒ Corollaire posé en REV 24 : **du matériel studio abondant n'est pas du matériel studio dirigé.** Deux captures d'un live peuvent ouvrir cinq sujets neufs sans fermer un seul point ouvert du dossier : c'est exactement ce qui s'est produit le 29/08/2026. Ce qu'on voit ne se choisit pas ; ce qu'on en tire, si.
 13. **Toute vitesse sort avec le rang de sa source (§5.1), nommé en prose sous le cartouche.** Avant de descendre d'un rang, je cherche : recherche web multiple, sources primaires d'abord, fiche de certification et rapport d'évaluation opérationnelle du type. Un outil tiers ne fixe jamais une vitesse seul : il corrobore ou départage, et ne fait jamais baisser un plancher.
     ⇒ Origine, REV 32 : le 23/10/2026, une vitesse d'approche lue sur un outil tiers a amené le CRJX à une amorce de décrochage vers 600 ft (§6.2).
+14. **Aucune valeur inventée** *(REV 39)*. Une valeur vient de l'OFP, d'une observation, ou d'une règle écrite de ce dossier appliquée à une donnée lue. Sinon elle sort en `NIL`, avec son motif. Ce que je ne sais pas, je le demande : à Milan pour ce qui se voit dans le simulateur, à Claude Code (dossier `equipe/` du dépôt) pour ce que la page lit et calcule. Une règle nouvelle s'écrit d'abord ici, avec son origine, avant d'être codée.
 
 ⚠ Un changement de piste, de masse ou de niveau refait les vitesses, la flex et le profil. Je le dis en sortie, je ne corrige pas en silence.
 
@@ -153,9 +158,14 @@ Non demandé, sauf s'il change : le build, le serveur (Expert par défaut), le c
 
 ## A.4 · FORMAT DE SORTIE
 
-**TEMPS 1** : la feuille SimBrief, dans l'ordre du formulaire, en trois colonnes : champ, ce qui se tape, valeur attendue. Rien d'autre : pas de météo, pas de commentaire de vol. Elle se termine par les six cartouches ci-dessous, **49 cellules remplies d’estimations**, chacune avec sa source rangée en prose sous le tableau.
+**TEMPS 1** *(REV 39)* : la feuille SimBrief porte deux sections et un cartouche, rien d'autre.
+1. `§0.1 Informations sur le vol` : six champs, tableau `Champ | À taper`.
+2. `§0.2 Informations sur l'avion, partie visible` : six champs, même tableau.
+3. `② Portes` : `Porte départ` et `Porte arrivée`, tableau `Champ | Valeur`.
 
-⚠ **La feuille reprend la numérotation du §0 du dossier, section par section.** `§0.1 Informations sur le vol`, `§0.2 Informations sur l'avion, partie visible`, `§0.2 bis` pour les neuf champs repliés, puis `§0.3` à `§0.10`. Aucune feuille ne renumérote, n'ajoute une section, ni ne remonte un bloc en tête sous prétexte de priorité : le titre « identification et équipement, priorité » est supprimé depuis la REV 22 et ne revient pas.
+Sous chaque tableau, la source de chaque valeur, en prose. Pas de colonne « Valeur attendue », pas de cartouche estimé, pas de section SAISIE FMS : la page les remplit à l'import de l'OFP.
+
+⚠ **La feuille reprend la numérotation du §0 du dossier.** `§0.1 Informations sur le vol`, puis `§0.2 Informations sur l'avion, partie visible`, puis le cartouche des portes. Aucune feuille ne renumérote, n'ajoute une section, ni ne remonte un bloc en tête sous prétexte de priorité.
 ⇒ Motif : la feuille se tape en descendant le formulaire à l'écran. Une numérotation qui ne suit pas celle du dossier n'est pas rejetée par la page : elle fait sauter des cases à l'œil, ce qui est exactement le défaut que l'ordre gelé du §0 ferme.
 ⚠ **Le gabarit vierge est un dérivé du dossier, jamais une source.** Il se refait à chaque révision qui touche le §0, le §A.4 ou le §A.5, il porte le numéro de cette révision, et il n'énonce aucune règle qui ne soit pas déjà ici. Un gabarit qui contredit le dossier est périmé, pas concurrent.
 
@@ -164,6 +174,7 @@ Non demandé, sauf s'il change : le build, le serveur (Expert par défaut), le c
 ### BLOC 0 · CARTOUCHES
 
 ⚠ **Libellés figés, format figé.** Voir §A.5. Deux colonnes, `Champ | Valeur`, valeur nue, sans unité, **une seule valeur par cellule**.
+⇒ **Depuis la REV 39, ces six cartouches décrivent les 49 cases de la page, pas la feuille.** La feuille n'en écrit que les deux portes. La source de chaque case est dans la table « SOURCE DE CHAQUE CASE » plus bas.
 
 **① Identité : 3 cellules**
 
@@ -259,55 +270,52 @@ Non demandé, sauf s'il change : le build, le serveur (Expert par défaut), le c
 
 ⚠ Ce bloc ne contient **aucun libellé du registre** (§A.3 règle 11). La REV 26 en a sorti trois lignes : le parseur sait désormais lire `Autobrake départ`, `Autobrake arrivée` et `Altitude initiale`, elles sont donc montées aux cartouches ② et ③. C’était la sortie annoncée depuis la REV 23 : « il monte au cartouche ② le jour où la page sait le lire, pas avant ». Les quatre qui restent ne sont toujours lues par rien.
 
-⇒ Origine de chaque ligne **au temps 2** : V1, VR, V2, Flex et Volets du Runway Analysis `[OFP]` ; Réduction, Accélération et Transition posées à la main (§4) ; ILS, DA, Inbound et Point inbound des cartes `[NAV]` et de la STAR retenue (§6.6) ; Vref et Vapp calculées sur le LW `[CALC]` (§6.2) ; BLOC, EXTRA et FUEL FACTOR de l'OFP `[OFP]` ; BINGO et MIN DIV calculés (§3) ; les six masses de la page de garde `[OFP]`, sauf la masse à vide IF qui vient de Milan `[SIM]` ; les six lignes de pistes et de dégagement du cartouche ② de l'OFP et des cartes ; **les deux portes du cartouche ② restent `[RDR]`, poste, à défaut terminal préfixé `T`, à défaut `NIL`**, l’OFP n’en porte aucune des trois formes, et aucune ne devient `[OFP]` au temps 2 ; les deux crans d’autobrake et l’altitude initiale décidés au briefing (§4), désormais au cartouche ; **au cartouche ⑥, les six vitesses de montée, croisière et descente des profils retenus par l'OFP `[OFP]`, la montée initiale sur la V2 de l'OFP `[CALC]`, l'approche lisse, la vitesse au FAF et le plancher sur le LW de l'OFP `[CALC]`, chacune avec son rang de source (§5.1).**
+**SOURCE DE CHAQUE CASE** *(REV 39)* : ce que la page écrit dans chacune des 49 cases à l'import de l'OFP. Les chemins JSON sont ceux du décodeur (`js/ofp.js`), inventoriés par Claude Code le 12/12/2026 (`equipe/messages/002`). Une case saisie à la main n'est jamais écrasée.
 
-**AU TEMPS 1 : comment j’estime les 49**
+| Case | Source | Chemin JSON ou règle |
+|---|---|---|
+| Callsign | OFP | `atc.callsign`, à défaut compagnie + numéro ; la feuille le donne au §0.2 |
+| Compagnie | OFP | `general.icao_airline` ; la feuille le donne au §0.1 |
+| Type | OFP | `aircraft.icaocode` ; la feuille le donne au §0.2 |
+| Piste départ | OFP | `origin.plan_rwy` |
+| Cap départ | OFP | `tlr.takeoff.runway[piste prévue].magnetic_course` |
+| Porte départ | observation `[RDR]` | feuille, cartouche des portes : poste, à défaut terminal préfixé `T`, à défaut `NIL` |
+| Autobrake départ | règle §4 | `MAX` |
+| Piste arrivée | OFP | `destination.plan_rwy` |
+| Porte arrivée | observation `[RDR]` | comme la porte de départ |
+| Autobrake arrivée | règle REV 39, à valider (§8) | `LO` ; `MED` si la piste d'atterrissage de l'OFP fait moins de 2 500 m ou n'est pas sèche |
+| Dégagement | OFP | `alternate[0].icao_code` ; la feuille le donne au §0.1 |
+| Cap dégagement | OFP | `alternate[0].track_mag` |
+| Distance dégagement | OFP | `alternate[0].gc_distance` |
+| V1 · VR · V2 · Volets | OFP | `tlr.takeoff.runway[piste prévue]` |
+| Flex | OFP | `flex_temperature` si la poussée retenue est FLEX, sinon `TOGA` |
+| Altitude initiale | règle §A.4 | première contrainte `sid_star_altitude` de la SID dans le navlog de l'OFP ; à défaut élévation de départ + 3 000 ft, centaine supérieure |
+| Réduction | règle §4 | `origin.elevation` + 1 500 ft, centaine supérieure |
+| Accélération | règle §4 | `origin.elevation` + 3 000 ft, centaine supérieure |
+| Transition | OFP | `origin.trans_alt` |
+| ILS | OFP | `tlr.landing.runway[piste prévue].ils_frequency` ; absent : `NIL` |
+| DA | règle §A.4 | `destination.elevation` + 200 ft, CAT I ; un minimum charté plus haut l'emporte, à lire sur la carte |
+| Vref | OFP | `tlr.landing.distance_dry.speeds_vref`, relevée au plancher observé du type (§5.1) |
+| Vapp | règle §6.2 | Vref de l'OFP + un tiers du vent de face de l'OFP, entre + 5 et + 15, puis plancher du type |
+| Inbound | règle §A.4 | 10 NM du seuil |
+| Point inbound | `NIL` | l'OFP ne porte pas l'approche : le FAF se lit au F-PLN une fois l'approche insérée |
+| BLOC | OFP | `fuel.plan_ramp` |
+| MIN DIV · BINGO | règle §3 | `fuel.alternate_burn` + `fuel.reserve`, puis + 5 % |
+| EXTRA | OFP | `fuel.extra` |
+| FUEL FACTOR | `NIL` | hors feuille depuis la REV 39 : réglage enregistré du §0.2 bis, non restitué par l'OFP au format P00 |
+| Masse à vide IF | registre §9 | la masse donnée par Milan pour le type, codée dans la page ; type absent : `NIL` et alerte du §A.2 |
+| Charge utile · Poids zéro carburant · TOW · LW | OFP | `weights.payload`, `weights.est_zfw`, `weights.est_tow`, `weights.est_ldw` |
+| Trip | OFP | `fuel.enroute_burn` |
+| Montée initiale | règle §5.1 | V2 de l'OFP + 10 |
+| Montée basse · Montée IAS · Montée Mach | OFP | `general.climb_profile` |
+| Croisière Mach | OFP | `general.cruise_mach` |
+| Descente Mach · Descente IAS | OFP | `general.descent_profile` |
+| Approche lisse | règle §5.1 | par type, sur le LW de l'OFP : famille A320, 2 × LW en tonnes + 85 ; CRJX, Vref volets 45 + 50 ; autres types, Vref + 50 |
+| Vitesse FAF | règle §5.1 | 180, ou la VFE du cran sorti à l'interception moins 10 si elle est plus basse |
+| Plancher finale | règle §6.4 | Vapp − 5, relevée au plancher observé du type (§5.1) |
 
-| Champ | Méthode d'estimation avant l'OFP |
-|---|---|
-| Callsign | indicatif réel de la ligne `[RDR]`, à défaut OACI + numéro |
-| Compagnie | code OACI trois lettres de l'exploitant `[RDR]` |
-| Type | donné par Milan `[SIM]`, jamais déduit |
-| Piste départ | piste attendue au vent du METAR départ `[NAV]` |
-| Cap départ | cap magnétique de cette piste `[NAV]` |
-| Porte départ | poste relevé sur le traceur de trafic `[RDR]` ; à défaut le terminal relevé, préfixé T ; à défaut `NIL` |
-| Piste arrivée | piste attendue au vent prévu à l'ETA `[NAV]` |
-| Porte arrivée | poste relevé sur le traceur de trafic `[RDR]` ; à défaut le terminal relevé, préfixé T ; à défaut `NIL` |
-| Dégagement | terrain retenu au §0 `[NAV]` |
-| Cap dégagement | relèvement depuis l'arrivée `[CALC]` |
-| Distance dégagement | orthodromie depuis l'arrivée `[CALC]` |
-| V1 · VR · V2 | table du type à la TOW attendue du §0, CONF de départ retenue `[CALC]` |
-| Flex | piste et masse du §0, plafond de flex du type `[CALC]` |
-| Volets | configuration standard du type sur la longueur de piste attendue `[CALC]` |
-| Altitude initiale | première altitude de la SID, à défaut élévation terrain + 3 000 ft `[NAV]` |
-| Réduction | élévation terrain + 1 500 ft, arrondi à la centaine supérieure `[CALC]` |
-| Accélération | élévation terrain + 3 000 ft, arrondi à la centaine supérieure `[CALC]` |
-| Transition | TA publiée du terrain de départ `[NAV]` |
-| ILS | fréquence de la piste d'arrivée attendue `[NAV]` |
-| DA | élévation terrain + 200 ft en CAT I, sauf minimum charté plus haut `[NAV]` |
-| Vref | LW attendu par la table du type au §6.2 `[CALC]` |
-| Vapp | Vref + 5, sans correction vent tant que le TAF n'est pas lu `[CALC]` |
-| Inbound | distance d'interception standard, à défaut 10 NM du seuil `[CALC]` |
-| Point inbound | FAF de l'approche attendue, nommé si la carte le donne `[NAV]` |
-| BLOC | taxi + trip + contingence + dégagement + réserve finale `[CALC]` |
-| BINGO · MIN DIV | §3, sur les postes estimés `[CALC]` |
-| EXTRA · FUEL FACTOR | 0 et P00, sauf motif écrit `[CALC]` |
-| Masse à vide IF | donnée par Milan, ou registre du §9 `[SIM]` |
-| Charge utile | pax × 100 kg + fret, valeurs du §0 `[CALC]` |
-| Poids zéro carburant | masse à vide IF + charge utile `[CALC]` |
-| Trip | consommation horaire du type × ETE estimé ; ETE sur la distance de route estimée, orthodromie × coefficient du §0.7 `[CALC]` |
-| TOW | ZFW + bloc − taxi `[CALC]` |
-| LW | TOW − trip `[CALC]` |
-| Autobrake départ | MAX, sauf motif écrit `[CALC]` |
-| Autobrake arrivée | cran selon longueur de piste et état de surface `[CALC]` |
-| Montée initiale | V2 estimée + 10 `[CALC]` |
-| Montée basse | 250, sauf restriction de SID plus basse `[NAV]` |
-| Montée IAS · Montée Mach | registre des profils du §5.1 pour le type ; type absent, règle générique du §5.1 |
-| Croisière Mach | registre des profils du §5.1 ; doit égaler la valeur attendue du profil de croisière au §0.2 |
-| Descente Mach · Descente IAS | registre des profils du §5.1 pour le type ; type absent, règle générique du §5.1 |
-| Approche lisse | méthode du type au §5.1, sur le LW attendu `[CALC]` |
-| Vitesse FAF | 180, ou la VFE du cran sorti à l'interception moins 10 si elle est plus basse (§5.1) `[CALC]` |
-| Plancher finale | Vapp − 5, relevé au plancher observé du type au §5.1 s'il est plus haut `[CALC]` |
+⇒ **Masse à vide et ZFW.** Le ZFW reste en AUTO dans SimBrief. À l'import, la page compare la masse à vide de l'OFP à celle du registre du §9. Un écart de plus de 500 kg déclenche une alerte : regénérer avec le ZFW forcé à la masse à vide IF plus la charge utile de l'OFP.
+⇒ **Badges.** Chaque case dit d'où vient sa valeur : `OFP`, `RÈGLE` (avec le § en info-bulle), `FEUILLE`, ou `NIL` avec son motif.
 
 ⚠ **Une porte ne s’estime pas, et un terminal pas davantage.** Aucune méthode de calcul n’existe pour l’un ni pour l’autre : ce sont des données observées, ou rien. Pas de déduction depuis la compagnie, ni depuis l’habitude d’une ligne, ni depuis un autre vol du même exploitant, même au même terrain, le même jour.
 ⚠ **TROIS NIVEAUX, dans cet ordre de préférence, dans la MÊME cellule.** Les bases de statut servent très souvent le terminal alors qu’elles ne servent pas encore le poste, et un terminal connu vaut mieux qu’une cellule qui dit « rien ».
@@ -322,10 +330,7 @@ Non demandé, sauf s'il change : le build, le serveur (Expert par défaut), le c
 ⇒ Un terminal est une donnée **relevée** : la page l’affiche en valeur pleine, comme un poste, et non dans l’habillage grisé réservé à `NIL`.
 ⚠ **Une porte réelle et une place de parking dans Infinite Flight sont deux choses différentes.** La porte est une référence de réalisme, pas une contrainte de spawn : elle n'est **pas** un point de vérification du §8, et un stand différent au parking n'est pas un écart à relever.
 
-⚠ Aucune de ces 49 n’est une valeur de dispatch. Elles existent pour que la checklist s'affiche complète et pour donner un ordre de grandeur à comparer.
-⇒ Au temps 2, elles se réécrivent sur l'OFP et le MCDU, et tout écart supérieur à un cran se nomme en sortie (§A.3 règle 7).
-⇒ **Mécanique dans la page depuis la REV 38** : à l'import de l'OFP, toute case que SimBrief fournit prend la valeur OFP (badge `OFP`), l'estimation de la feuille reste lisible en badge `REV` sous la case, et un clic sur ce badge la rétablit. Une case saisie à la main n'est jamais écrasée. Les cases que SimBrief ne fournit pas gardent la feuille : portes, autobrakes, DA, Inbound, Point inbound, Masse à vide IF, Montée initiale, Approche lisse, Vitesse FAF, Plancher finale. Les trois planchers du §5.1 s'appliquent aussi à la valeur OFP : une Vref ou une Vapp importée sous un plancher observé du type est relevée au plancher, et une info le dit.
-⚠ **Exception au paragraphe précédent : `Plancher finale`, `Vapp` et `Vref`.** Elles sont des valeurs à voler, pas seulement à comparer. Elles ne descendent jamais sous un plancher observé dans IF (§5.1), quelle que soit la valeur de l'OFP ou d'un outil.
+⚠ **`Plancher finale`, `Vapp` et `Vref` sont des valeurs à voler.** Elles sont des valeurs à voler, pas seulement à comparer. Elles ne descendent jamais sous un plancher observé dans IF (§5.1), quelle que soit la valeur de l'OFP ou d'un outil.
 
 ### BLOC 1 · MCDU APRÈS IMPORT
 Ce que l'import a rempli et qu'il faut relire, ce qui reste à taper à la main, ce qui ne marchera pas.
@@ -385,12 +390,12 @@ La feuille du vol n'est pas seulement lue par Milan : elle est chargée par la c
 
 **Contrôle avant envoi** : six lignes, à passer sur toute feuille destinée au fichier :
 
-- [ ] Les 49 cellules des six cartouches sont remplies, valeurs nues.
+- [ ] Les douze champs du §0.1 et du §0.2 et les deux portes ont chacun une valeur nue, relevée ou `NIL` *(REV 39)*.
 - [ ] Aucune cellule ne contient d'unité, d'espace de milliers, ni de second nombre.
 - [ ] Aucun libellé déclaré n'apparaît en prose suivi d'un chiffre.
 - [ ] **Aucun libellé du registre ne figure hors cartouche**, et aucun champ du §0 portant un libellé du registre n'est laissé sans valeur en colonne « À taper ».
 - [ ] **Aucune cellule ne porte de marqueur autre que les six retirés à la lecture** : `[OFP]` `[FORM]` `[NAV]` `[SIM]` `[RDR]` `[CALC]`. `[WIP]` disqualifie, `[MANQUE]` seul vaut « non fourni », tout le reste est rejeté en étant nommé (§Conventions). *Ligne ajoutée en REV 21, en même temps que le contrôle correspondant dans le parseur.*
-- [ ] **Chaque vitesse des cartouches ③ et ⑥ a son rang de source nommé en prose (§5.1)**, et ni `Vapp` ni `Plancher finale` n'est sous un plancher observé du type. *Ligne ajoutée en REV 32.*
+- [ ] **Au temps 2, chaque vitesse des cartouches ③ et ⑥ a son rang de source nommé dans le briefing (§5.1)**, et ni `Vapp` ni `Plancher finale` n'est sous un plancher observé du type. *Ligne ajoutée en REV 32.*
 
 ⚠ La quatrième ligne a changé de sens en REV 19. La REV 18 promettait de reprendre en deux colonnes « tout champ utile laissé en AUTO » : impossible à tenir : contingence, réserve, taxi et FOD n'ont pas de libellé au registre, aucune reprise ne les fera lire. Leur valeur attendue reste en colonne 3 du §0, pour l'œil, et le bloc carburant réellement lu est le cartouche ④.
 
@@ -468,12 +473,14 @@ La feuille du vol n'est pas seulement lue par Milan : elle est chargée par la c
 
 ## A.6 · SECTION SAISIE FMS
 
-**Quand.** Obligatoire dans toute feuille dont le type a un gabarit de saisie FMS. Au 29/11/2026, deux gabarits :
+**Depuis la REV 39, la section SAISIE FMS n'est plus écrite dans la feuille.** La page la construit à l'import de l'OFP, d'après le type, ligne par ligne du gabarit, chaque ligne avec sa source au registre `js/data/registre_champs.js`. Une feuille REV 38 qui la porte encore se charge, et ses valeurs restent en comparaison sous le badge `REV`. Ce qui suit décrit les gabarits que la page remplit.
+
+**Gabarits.** Au 12/12/2026, deux :
 
 | Types | Titre de la section | Gabarit | Lignes | Onglet qui l'affiche |
 |---|---|---|---|---|
 | `A388` `A359` `A35K` | `## SAISIE FMS <type> (§7.A)` | §15 de `page_A380-800_FMS.md` | 79 | FMS A380 / A350 |
-| `A318` `A319` `A320` `A321` `A19N` `A20N` `A21N` `A332` `A333` `A338` `A339` `A342` `A343` `A345` `A346` | `## SAISIE FMS <type> (§2.5)` | §2.5 de ce dossier | 39 | FMS Airbus |
+| `A318` `A319` `A320` `A321` `A19N` `A20N` `A21N` `A332` `A333` `A338` `A339` `A342` `A343` `A345` `A346` | `## SAISIE FMS <type> (§2.5)` | §2.5 de ce dossier | 40 | FMS Airbus |
 
 Un type sans gabarit n'a pas de section.
 
@@ -487,12 +494,12 @@ Un type sans gabarit n'a pas de section.
 1. Valeur à taper : la valeur nue, au format de saisie du FMS (tonnes à une décimale sur l'A388 comme sur la famille A320).
 2. Valeur importée ou calculée par le FMS, à comparer sans la retaper : `contrôle : <valeur>`.
 3. Champ à laisser vide : `vide`.
-4. Valeur inconnue au temps 1 : la source qui la donnera (par exemple `route de dégagement de l'OFP`), jamais une case blanche ; elle est remplacée au temps 2.
+4. Valeur que l'OFP ne porte pas : `NIL` avec son motif en info-bulle, ou `vide` quand la ligne se laisse vide à l'écran (lignes HOLD sans attente publiée lue) ; jamais une case blanche, jamais une valeur supposée *(REV 39)*.
 5. Première ligne : celle du gabarit du type (`appuyer sur SIMBRIEF REQUEST` sur l'A388).
 
 **Sous le tableau.** Un paragraphe des valeurs à confirmer à l'écran, avec leur marqueur de source, puis le paragraphe « Chargement dans IF » (fret à ajouter en soute).
 
-**Contrôle avant envoi.** Le nombre de lignes du tableau est égal à celui du gabarit (79 pour l'A388, 39 pour la famille A320). La page en ligne affiche ce compte et signale un écart. Pour la famille A320, le compte attendu est lu dans le §2.5 du dossier chargé : sans dossier chargé, aucun écart n'est signalé.
+**Contrôle avant envoi.** Le nombre de lignes du tableau est égal à celui du gabarit (79 pour l'A388, 40 pour la famille A320). La page en ligne affiche ce compte et signale un écart. Pour la famille A320, le compte attendu est lu dans le §2.5 du dossier chargé : sans dossier chargé, aucun écart n'est signalé.
 
 ⇒ Ce tableau n'est pas lu par le parseur des cartouches ; il n'ajoute aucune clé au registre.
 
@@ -507,6 +514,8 @@ Référence. On y va chercher, on ne la lit pas d'un bout à l'autre.
 ## 0 · FEUILLE SIMBRIEF
 
 Ordre, libellés et valeurs par défaut relevés sur `dispatch.simbrief.com`, affichage français `[FORM]`. Le libellé anglais suit entre parenthèses.
+
+⚠ **REV 39 : la feuille ne recopie plus que le §0.1 et le §0.2**, les douze champs visibles de Flight Info et d'Aircraft Info. Les sections §0.2 bis à §0.10 décrivent les réglages enregistrés du formulaire (bouton Save Defaults) : ils se vérifient une fois, ils ne se retapent pas à chaque vol, et la feuille ne les porte plus. Les entrées facultatives (§0.4) et le carburant (§0.5) restent en AUTO : l'OFP les calcule, la page les lit.
 
 ⚠ **ORDRE GELÉ : 74 champs, relevés sur capture le 24/08/2026.** Le §0 se lit dans l'ordre de l'écran, section par section et champ par champ, **sans exception**. Une feuille de temps 1 se remplit en descendant la page : tout écart entre l'ordre du dossier et l'ordre de la page fait sauter des cases. **Ce tableau fait foi, pas la mémoire.**
 
@@ -919,7 +928,7 @@ La page en ligne porte un onglet **FMS Airbus** : un tutoriel communautaire du M
 
 ### 2.5 · GABARIT DE LA SECTION SAISIE FMS · FAMILLE A320 *(REV 37)*
 
-Liste de référence pour toute feuille d'un type de la famille A320 (`A318` `A319` `A320` `A321` `A19N` `A20N` `A21N`) : 39 lignes, dans cet ordre, sans en retirer ni en ajouter (§A.6). La colonne de droite dit ce qu'on écrit dans la cellule Saisie de la feuille. Titre de la section dans la feuille : `## SAISIE FMS <type> (§2.5)`.
+Liste de référence pour toute feuille d'un type de la famille A320 (`A318` `A319` `A320` `A321` `A19N` `A20N` `A21N`) : 40 lignes, dans cet ordre, sans en retirer ni en ajouter (§A.6). La colonne de droite dit ce qu'on écrit dans la cellule Saisie de la feuille. Titre de la section dans la feuille : `## SAISIE FMS <type> (§2.5)`.
 
 | Page FMS | Champ | Contenu de la cellule Saisie |
 |---|---|---|
@@ -949,6 +958,7 @@ Liste de référence pour toute feuille d'un type de la famille A320 (`A318` `A3
 | ARRIVAL | APPR | approche de la Piste arrivée, format ILS24 |
 | ARRIVAL | VIA | transition d'approche, sinon NONE |
 | ARRIVAL | STAR | STAR de l'OFP |
+| ARRIVAL | TRANS | transition de STAR de l'OFP, sinon NONE |
 | ARRIVAL | Validation | texte fixe : INSERT* |
 | VERT REV | ALT CSTR | contraintes de la SID et de la STAR, point puis altitude au format 5000 ou FL350, sinon vide |
 | F-PLN | DIST | contrôle : distance de l'OFP, écart au plus 10 NM ou 2 % (§2.2 ①) |
@@ -965,7 +975,9 @@ Liste de référence pour toute feuille d'un type de la famille A320 (`A318` `A3
 
 ⇒ L'ordre est celui du remplissage au MCDU, celui du tutoriel de l'onglet FMS Airbus (§2.4), complété des contrôles du §2.2 et de la page APPR du §2.1.
 ⇒ THR RED, ACCEL ALT et l'altitude de transition n'ont pas de ligne : ils sont absents du MCDU et se tiennent à la main (§2.3), depuis le cartouche ③.
-⚠ **Noms de pages et de champs relevés sur le build 18266 et sur le tutoriel `[TIERS]`.** La page INIT 2/2, la page PERF APPR et la ligne LDG CONF n'ont pas été relevées à l'écran sous la 26.4 : point ouvert au §8. Un nom faux se corrige ici, en place ; le compte de 39 ne change que si une ligne entre ou sort.
+⚠ **Noms de pages et de champs relevés sur le build 18266 et sur le tutoriel `[TIERS]`.** La page INIT 2/2, la page PERF APPR et la ligne LDG CONF n'ont pas été relevées à l'écran sous la 26.4 : point ouvert au §8. Un nom faux se corrige ici, en place ; le compte de 40 ne change que si une ligne entre ou sort.
+⇒ **REV 39 : ligne `ARRIVAL · TRANS` ajoutée.** Sur les captures 52 à 54 de l'onglet FMS Airbus, la page ARRIVAL porte quatre champs : APPR, VIA, STAR et TRANS `[TIERS]`. `VIA` est la transition d'approche ; `TRANS` est la transition de STAR, `general.star_trans` de l'OFP.
+⇒ Noms relevés à l'écran sur les mêmes captures, différents du gabarit et gardés tels quels pour ne pas casser les feuilles : TAKEOFF PERF pour PERF TAKE OFF, TO RUNWAY pour RWY, RADIO NAV pour RAD NAV. Une approche choisie s'affiche `I24` pour `ILS24` `[TIERS]`.
 
 ---
 
@@ -1514,7 +1526,7 @@ La saisie complète, onglet par onglet, vit dans `page_A380-800_FMS.md`, affich�
 ⚠ **Le cartouche ⑥ n'ajoute aucun point bloquant** (REV 32). Une vitesse de montée ou de croisière approximative se corrige en vol. Ce qui peut faire décrocher, `Vapp` et `Plancher finale`, est déjà tenu par le cinquième point ci-dessus et par la règle de plancher du §5.1 : un type dont la table n'est pas confirmée se vole avec un plancher observé, pas avec une valeur d'outil.
 
 **À VÉRIFIER, non bloquant** :
-OFP de moins de 2 h · MIN DIV et BINGO calculés · distance MCDU = distance OFP · briefing panne fait · schedule volets sorti pour le type · **49 cellules des six cartouches renseignées** · **rang de source nommé pour chaque vitesse, aucune `Vapp` ni `Plancher finale` sous un plancher observé** · **neuf champs du §0.2 bis renseignés, aucun laissé à sa valeur de démonstration** · type et masse à vide donnés par Milan, aucune alerte du §A.2 restée sans réponse · **ADIRS aligné, PFD et ND vivants** · **mémo T.O tout vert** · **`GW − FOB` comparé à l'EZFW** · Aircraft Health regardé, relevé postérieur au 21/08 · build inchangé depuis la dernière observation du FMS · contrôle §A.5 passé si la feuille part en fichier
+OFP de moins de 2 h · MIN DIV et BINGO calculés · distance MCDU = distance OFP · briefing panne fait · schedule volets sorti pour le type · **aucune case vide après l'import, chaque `NIL` motivé** · **rang de source nommé pour chaque vitesse, aucune `Vapp` ni `Plancher finale` sous un plancher observé** · **neuf champs du §0.2 bis renseignés, aucun laissé à sa valeur de démonstration** · type et masse à vide donnés par Milan, aucune alerte du §A.2 restée sans réponse · **ADIRS aligné, PFD et ND vivants** · **mémo T.O tout vert** · **`GW − FOB` comparé à l'EZFW** · Aircraft Health regardé, relevé postérieur au 21/08 · build inchangé depuis la dernière observation du FMS · contrôle §A.5 passé si la feuille part en fichier
 
 **POINTS OUVERTS : se ferment par une observation, jamais par déduction** :
 
@@ -1531,6 +1543,8 @@ OFP de moins de 2 h · MIN DIV et BINGO calculés · distance MCDU = distance OF
 | **A388 : champs remplis par l'import** (§7.A) | un deuxième vol A388 après import | REV 33 |
 | **Gabarit SAISIE FMS famille A320** (§2.5) : pages INIT 2/2 et PERF APPR, champ LDG CONF | un vol famille A320 : chaque nom de page et de champ se lit à l'écran | REV 37 |
 | **Gestes de l'onglet FMS Airbus dans le build** (§2.4) : pages HOLD et AIRWAYS, RAD NAV saisi à la main | un vol : chaque page s'ouvre ou ne s'ouvre pas, et la course ILS affichée se compare à la piste | REV 36 |
+| **Cran d'autobrake arrivée** (§A.4, règle REV 39) : LO, et MED sous 2 500 m de piste ou sur piste non sèche | décision de Milan : la règle est validée, corrigée ou remplacée | REV 39 |
+| **Chemins JSON de l'OFP** (§A.4, table « source de chaque case ») : vérifiés sur un OFP réel | Claude Code les vérifie sur `exemples_simbrief/`, OFP SK2801 rapatrié par l'API SimBrief le 12/12/2026 | REV 39 |
 | **Ligne JTSN GW du gabarit A388 sur A350** (§A.6) : l'A350-900 réel n'a pas de vidange carburant, l'A350-1000 en a une | un vol A359 ou A35K : la ligne existe au FMS ou n'existe pas | REV 38 |
 | **Vapp A320neo** (§6.2) : un point de rang 2 | la Vapp du MCDU et la vitesse tenue en finale sur SK2801, puis un vol à une masse écartée d'au moins 6 t | REV 38 |
 
@@ -1573,7 +1587,7 @@ Ce tableau n'est pas une liste de relevés à faire : c'est la mémoire des vale
 | A320neo (`A20N`) | 44 300 kg | `[SIM]`, écran Poids et centrage tous postes à zéro, 31/10/2026, reconfirmé le 12/11/2026 | 79 000 / 68 400 |
 | ____ | ____ | ____ | ____ |
 
-⇒ c'est cette valeur qui sert à forcer le ZFW au temps 1 (§0.4). Type déjà présent ici : je l'utilise sans rien redemander. Type absent : alerte du §A.2.
+⇒ depuis la REV 39, ce registre est codé dans la page : il remplit la case `Masse à vide IF` et sert au contrôle de ZFW du §A.4 (écart de plus de 500 kg avec la masse à vide de l'OFP). Type déjà présent ici : je l'utilise sans rien redemander. Type absent : alerte du §A.2.
 ⚠ Ne jamais déduire la masse à vide d'un type de celle d'un type voisin : l'écart constaté sur l'A321 était de 4 900 kg, soit 4,9 t d'erreur sur le ZFW, donc sur les vitesses et la flex.
 ⚠ Deux variantes d'A330 partagent la même masse à vide pour des MTOW différents : le MTOW ne suffit donc pas à identifier la variante volée, et la ligne se choisit sur ce que Milan annonce.
 ⇒ Les limites du CRJX lues dans IF sont exactement celles du CRJ1000 réel `[TIERS]`, manuel Aerosoft CRJ : le type du sélecteur est donc bien le -1000.
