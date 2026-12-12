@@ -386,6 +386,28 @@ ok(/src-rev/.test(bac.ligneDd(ligneSk(Lsk, 'HOLD', 'Point'))) && !/fms-cmp/.test
    'rendu HOLD · Point : badge REV, aucun badge dessous');
 ok(/>OFP 143<\/button>/.test(bac.ligneDd(v1r)) && /class="fms-cmp"/.test(bac.ligneDd(v1r)), 'rendu V1 rétablie : badge « OFP 143 »');
 
+/* equipe/messages/006 · PACKS et ALTN RTE : plus de ON ni de DCT par
+   defaut ; donnee absente de l'OFP, NIL motive par une note de la ligne */
+{
+  const L = n=> OFP.ofpLignes(n, ctxVide, 'A388');
+  const lA = L(nSk);
+  egal(ligneSk(lA, 'T.O', 'PACKS').cell, 'ON', '006 · PACKS : bleed_setting ON, ON');
+  ok(!lA.notes.some(t=> /^PACKS/.test(t)), '006 · PACKS lu : pas de note');
+  const lB = L(Object.assign({}, nSk, { to:Object.assign({}, nSk.to, { bleed:null }) }));
+  egal(ligneSk(lB, 'T.O', 'PACKS').cell, 'NIL', '006 · PACKS sans bleed_setting : NIL, plus ON');
+  ok(lB.notes.indexOf('PACKS : non fourni par l\'OFP (bleed_setting absent).') >= 0, '006 · PACKS sans bleed_setting : motif en note');
+  egal(ligneSk(L(Object.assign({}, nSk, { to:Object.assign({}, nSk.to, { bleed:'OFF' }) })), 'T.O', 'PACKS').cell, 'OFF/APU',
+       '006 · PACKS bleed_setting OFF : OFF/APU, inchangé');
+  ['', null].forEach(rt=>{
+    const l = L(Object.assign({}, nSk, { altnRoute:rt }));
+    egal(ligneSk(l, 'INIT', 'ALTN RTE').cell, 'NIL', '006 · ALTN RTE route '+JSON.stringify(rt)+' : NIL, plus DCT');
+    ok(l.notes.indexOf('ALTN RTE : route de dégagement absente de l\'OFP.') >= 0, '006 · ALTN RTE route '+JSON.stringify(rt)+' : motif en note');
+  });
+  const lR = L(Object.assign({}, nSk, { altnRoute:'LANK8X LANKO LANK1G' }));
+  ok(ligneSk(lR, 'INIT', 'ALTN RTE').cell === 'LANK8X LANKO LANK1G' && !lR.notes.some(t=> /^ALTN RTE/.test(t)),
+     '006 · ALTN RTE lue : la route de l\'OFP, pas de note');
+}
+
 /* ------------------------------------------------------------
    6 · PANNEAU VALEURS DU VOL REMPLI PAR L'OFP
    Valeurs attendues relevees dans le JSON et le LIDO du meme vol ;
@@ -604,6 +626,20 @@ console.log('· remplissage en deux temps (au temps 2, l\'OFP réécrit les case
   ok(re2.values.zfw === '60000', 'nouvel import : la saisie reste');
   const vieux = OFP.ofpFusionValeurs({ values:{ pax:'170' }, auto:{}, ofpVals:{ pax:2 } }, v, CLES, rev);
   ok(vieux.values.pax === '166' && vieux.ofpVals.pax === 1, 'marque 2 d\'une version précédente : traitée comme une case OFP');
+
+  /* equipe/messages/006 : A318 hors du registre des masses a vide ([CALC],
+     non relevee dans IF) : NIL motive, plus 39 500 */
+  {
+    const MV = require(path.join(RACINE, 'js/data/masses_vide.js'));
+    egal(MV.masseVideType('A318'), null, '006 · A318 absent du registre des masses à vide');
+    const d318 = OFP.ofpDerive({ v:1, type:'A318', m:{} });
+    ok(d318.r.oew === 'NIL' && d318.motifs.oew === 'masse à vide A318 non relevée dans IF',
+       '006 · A318 : Masse à vide IF NIL motivé ('+d318.motifs.oew+')');
+    const s318 = OFP.ofpSourcesValeurs(d318).oew;
+    ok(s318 && s318.src === 'NIL' && s318.motif === 'masse à vide A318 non relevée dans IF', '006 · A318 : badge NIL, motif en info-bulle');
+    egal(OFP.ofpDerive({ v:1, type:'A319', m:{} }).r.oew, '39600', '006 · A319 : registre inchangé');
+    ok(/absent du registre/.test(OFP.ofpDerive({ v:1, type:'B738', m:{} }).motifs.oew), '006 · B738 : motif « absent du registre » inchangé');
+  }
 
   /* §A.4 et §5.1 : Vref et Vapp de l'OFP relevees au plancher observe du type */
   const P = require(path.join(RACINE, 'js/data/planchers_types.js'));

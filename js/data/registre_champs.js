@@ -573,7 +573,9 @@ const REGISTRE_CHAMPS = [
     type:'texte', mode:'controle', fixe:'NONE', sources:{ rev:'fms', ofp:null, manuel:false }, fms:['a380'],
     obligatoire:[] },
   { id:'a380.init.altn_rte', onglet:'fms_a380', section:'INIT', libelle:'ALTN RTE', alias:[], unite:'',
-    type:'liste', mode:'saisie', sources:{ rev:'fms', ofp:d=> d.altnRoute, manuel:false }, fms:['a380'],
+    type:'liste', mode:'saisie', sources:{ rev:'fms', ofp:d=> d.altnRoute, manuel:false },
+    /* equipe/messages/006 : plus de DCT par defaut, NIL motive */
+    note:d=> d.altnRoute ? null : 'ALTN RTE : route de dégagement absente de l\'OFP.', fms:['a380'],
     obligatoire:[] },
   { id:'a380.init.crz_fl', onglet:'fms_a380', section:'INIT', libelle:'CRZ FL', alias:[], unite:'', type:'fl',
     mode:'saisie', sources:{ rev:'fms', ofp:d=> d.crzFl, manuel:false }, fms:['a380'], obligatoire:['a380'] },
@@ -679,7 +681,10 @@ const REGISTRE_CHAMPS = [
     note:()=> 'THS FOR : non fourni par SimBrief, à lire au SD après chargement `[SIM]`.', fms:['a380'],
     obligatoire:[] },
   { id:'a380.t_o.packs', onglet:'fms_a380', section:'T.O', libelle:'PACKS', alias:[], unite:'', type:'texte',
-    mode:'saisie', sources:{ rev:'fms', ofp:d=> d.packs, manuel:false }, fms:['a380'], obligatoire:[] },
+    mode:'saisie', sources:{ rev:'fms', ofp:d=> d.packs, manuel:false },
+    /* equipe/messages/006 : plus de ON par defaut, NIL motive */
+    note:d=> d.packsSansBleed ? 'PACKS : non fourni par l\'OFP (bleed_setting absent).' : null,
+    fms:['a380'], obligatoire:[] },
   { id:'a380.t_o.anti_ice', onglet:'fms_a380', section:'T.O', libelle:'ANTI-ICE', alias:[], unite:'', type:'texte',
     mode:'saisie', sources:{ rev:'fms', ofp:d=> d.antiIce, manuel:false }, fms:['a380'], obligatoire:[] },
   { id:'a380.t_o.thr_red', onglet:'fms_a380', section:'T.O', libelle:'THR RED', alias:[], unite:'', type:'texte',

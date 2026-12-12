@@ -287,8 +287,8 @@ const OFP_FMT = {
     if(/TOGA|^TO$|MAX/i.test(s)) return 'TOGA';
     return s.toUpperCase();
   },
-  /* bleed_setting absent : ON */
-  packs: s=> s === null || s === undefined ? 'ON' : (/\bON\b/i.test(s) ? 'ON' : 'OFF/APU'),
+  /* bleed_setting absent : NIL, motif en note de la ligne (equipe/messages/006) */
+  packs: s=> s === null || s === undefined ? null : (/\bON\b/i.test(s) ? 'ON' : 'OFF/APU'),
   antiGivre: s=>{
     if(!s || /OFF/i.test(s)) return 'OFF';
     if(/WING/i.test(s)) return 'ENG + WING';
@@ -364,7 +364,8 @@ function ofpDerive(n){
   const F = OFP_FMT, m = n.m || {}, to = n.to, ld = n.ldg, lc = n.ldgCond;
   const d = {
     callsign:n.callsign, orig:n.orig, dest:n.dest, altn:n.altn, type:n.type,
-    altnRoute: n.altnRoute === null ? null : (n.altnRoute || 'DCT'),
+    /* route de degagement absente ou vide : NIL, motif en note (equipe/messages/006) */
+    altnRoute: n.altnRoute || null,
     ci:F.entier(n.ci), crzFl:F.fl(n.initAlt), crzTemp:F.temp(n.toc ? n.toc.oat : null),
     tropo: n.tropo === null ? '36090' : F.entier(n.tropo),
     tripWind:F.vent(n.windComp),
@@ -385,6 +386,8 @@ function ofpDerive(n){
     flaps: to ? to.flap : null,
     thrust: to ? F.poussee(to.thrust) : null,
     packs: to ? F.packs(to.bleed) : null,
+    /* analyse de decollage presente, bleed_setting absent : note de la ligne PACKS */
+    packsSansBleed: !!to && (to.bleed === null || to.bleed === undefined),
     antiIce: to ? F.antiGivre(to.anti) : null,
     thrRedDep:F.red(n.origElev), accelDep:F.acc(n.origElev), transAltDep:F.entier(n.origTransAlt),
     thrRedArr:F.red(n.destElev), accelArr:F.acc(n.destElev), transAltArr:F.entier(n.destTransAlt),
@@ -484,6 +487,9 @@ const OFP_FAMILLE_A320 = ['A318','A319','A320','A321','A19N','A20N','A21N'];
 function ofpMasseVide(type){
   return (typeof masseVideType !== 'undefined' ? masseVideType : require('./data/masses_vide.js').masseVideType)(type);
 }
+function ofpMasseVideNonReleve(type){
+  return (typeof masseVideNonReleve !== 'undefined' ? masseVideNonReleve : require('./data/masses_vide.js').masseVideNonReleve)(type);
+}
 /* altitude d'une contrainte du navlog : « +3000 », « -29000 », « 8000 »,
    « FL070 » ; rend { signe, ft }, ou null si illisible */
 function ofpCstrAlt(s){
@@ -558,8 +564,9 @@ function ofpReglesRev39(n, d){
     if(mv){
       r.oew = String(mv.kg);
       details.oew = 'registre du §9, '+type+(mv.approx ? ', valeur écrite « ≈ » au registre' : '')+' : '+mv.source;
-    }else nil('oew', type ? 'type '+type+' absent du registre des masses à vide (§9) : masse à donner par Milan (alerte du §A.2)'
-                          : 'type absent de l\'OFP (aircraft.icaocode)');
+    }else if(ofpMasseVideNonReleve(type)) nil('oew', ofpMasseVideNonReleve(type));   /* equipe/messages/006 */
+    else nil('oew', type ? 'type '+type+' absent du registre des masses à vide (§9) : masse à donner par Milan (alerte du §A.2)'
+                         : 'type absent de l\'OFP (aircraft.icaocode)');
   }
   /* §5.1 : V2 de l'OFP + 10 */
   if(d.v2 !== null && d.v2 !== undefined) r.clbinit = String(Number(d.v2) + 10);

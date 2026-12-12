@@ -5,6 +5,9 @@
    deux lignes A330 (type exact non precise, seconde variante) n'ont pas
    d'entree : sans code OACI sur, la page ne choisit pas a la place de
    Milan (§9 : « la ligne se choisit sur ce que Milan annonce »).
+   L'A318 n'a pas d'entree non plus (equipe/messages/006) : sa valeur du
+   registre est [CALC] (≈ 39 500), non relevee par Milan dans IF ; sa case
+   sort en NIL motive (MASSES_VIDE_NON_RELEVEES).
    Un type absent d'ici : la case Masse a vide IF sort en NIL, et le
    dossier fait sortir l'alerte du §A.2. Une valeur se change au §9
    d'abord, ici ensuite (§A.3 regle 14).
@@ -13,7 +16,6 @@
    Lu par : js/ofp.js (case oew, controle de ZFW). Chargeable par Node.
 ============================================================ */
 const MASSES_VIDE = {
-  A318: { kg:39500,  approx:true, source:'[CALC], une valeur donnée (SimBrief : 37 416)', mtow:null, mlw:null },
   A320: { kg:42100,  source:'[SIM], donné par Milan', mtow:78000, mlw:66500 },
   A321: { kg:43600,  source:'[SIM], donné par Milan', mtow:93800, mlw:77800 },
   A319: { kg:39600,  source:'[SIM], donné par Milan le 31/08/2026', mtow:75500, mlw:62500 },
@@ -28,12 +30,22 @@ const MASSES_VIDE = {
           mtow:79000, mlw:68400 }
 };
 
+/* types au registre §9 sans valeur relevee dans IF : motif du NIL */
+const MASSES_VIDE_NON_RELEVEES = {
+  A318: 'masse à vide A318 non relevée dans IF'
+};
+
 /* entree du type, ou null : code OACI en majuscules, sans separateur */
 function masseVideType(type){
   const t = String(type == null ? '' : type).toUpperCase().replace(/[^A-Z0-9]/g, '');
   return t && Object.prototype.hasOwnProperty.call(MASSES_VIDE, t) ? MASSES_VIDE[t] : null;
 }
+/* motif du NIL d'un type du registre non releve dans IF, ou null */
+function masseVideNonReleve(type){
+  const t = String(type == null ? '' : type).toUpperCase().replace(/[^A-Z0-9]/g, '');
+  return t && Object.prototype.hasOwnProperty.call(MASSES_VIDE_NON_RELEVEES, t) ? MASSES_VIDE_NON_RELEVEES[t] : null;
+}
 
 if(typeof module !== 'undefined' && module.exports){
-  module.exports = { MASSES_VIDE, masseVideType };
+  module.exports = { MASSES_VIDE, MASSES_VIDE_NON_RELEVEES, masseVideType, masseVideNonReleve };
 }
