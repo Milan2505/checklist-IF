@@ -114,11 +114,11 @@ header{
 .fld.wide{grid-column:span 2}
 /* valeur reprise du briefing, pas encore confirmee par le pilote */
 .fld.auto input{border-style:dashed;border-color:#4a6b7a}
-/* badge REV : meme forme courte que le badge OFP (les libelles du formulaire
+/* badge FEUILLE (REV 39 ; « REV » avant) : meme forme courte que le badge OFP (les libelles du formulaire
    sont longs, un marqueur en toutes lettres les passait sur deux lignes), en
    gris : la valeur vient de la feuille. Le titre de l'input porte la phrase
    complete. */
-.fld.auto label::after{content:"REV";margin-left:6px;font-size:9px;letter-spacing:.09em;color:var(--muted);
+.fld.auto label::after{content:"FEUILLE";margin-left:6px;font-size:9px;letter-spacing:.09em;color:var(--muted);
   border:1px solid #2b3d47;border-radius:20px;padding:0 6px;line-height:11px;vertical-align:1px}
 /* REV 26 · NIL — donnee qui n'a jamais existe. Elle est REMPLIE : elle ne se
    masque pas et ne se vide pas, une case vide dit qu'on n'a pas rempli, NIL dit
@@ -134,6 +134,10 @@ header{
    « identite » des blocs aeroport, retire des que la case est modifiee */
 .fld.ofp label::after{content:"OFP";margin-left:6px;font-size:9px;letter-spacing:.09em;color:var(--cyan);
   border:1px solid #24414e;border-radius:20px;padding:0 6px;line-height:11px;vertical-align:1px}
+/* REV 39 · la valeur ecrite par l'import vient d'une regle du dossier (§ dans
+   le titre de la case) ou est un NIL motive (motif dans le titre) */
+.fld.ofp[data-src=regle] label::after{content:"RÈGLE";color:var(--amber);border-color:#4a3a1a}
+.fld.ofp[data-src=nil] label::after{content:"NIL";color:var(--muted);border-color:#2b3d47}
 /* Pilot ID garde, sous la barre de boutons : « Pilot ID 1312837 · modifier » */
 .ofp-pilote{margin:-4px 0 8px;font-family:var(--mono);font-size:11.5px;color:var(--muted)}
 .ofp-pilote b{color:var(--txt);font-weight:500}

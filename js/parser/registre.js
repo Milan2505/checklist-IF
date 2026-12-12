@@ -71,7 +71,10 @@ const REGISTRE = [
   { key:'autobrkdep',labels:alias('autobrkdep'), kind:'text', max:4, required:true, display:'Autobrake départ' },
   { key:'arrpiste', labels:alias('arrpiste'), kind:'code', required:true, display:'Piste arrivée' },
   { key:'portearr', labels:alias('portearr'), kind:'code', max:6, required:true, display:'Porte arrivée' },
-  { key:'autobrkarr',labels:alias('autobrkarr'), kind:'text', max:4, required:true, display:'Autobrake arrivée' },
+  /* REV 39 · max:8 : l'OFP recopie brake_setting tel quel (« MAX MAN » sur
+     SK2801, equipe/messages/005) ; une valeur de l'OFP doit passer le meme
+     controle qu'une cellule de feuille */
+  { key:'autobrkarr',labels:alias('autobrkarr'), kind:'text', max:8, required:true, display:'Autobrake arrivée' },
   { key:'degag',    labels:alias('degag'), kind:'code', required:true, display:'Dégagement' },
   { key:'degcap',   labels:alias('degcap'), kind:'cap', required:true, display:'Cap dégagement' },
   { key:'degdist',  labels:alias('degdist'), kind:'int', required:true, display:'Distance dégagement' },
@@ -106,7 +109,9 @@ const REGISTRE = [
   { key:'bingo',    labels:alias('bingo'), kind:'int', required:true, display:'BINGO' },
   { key:'mindiv',   labels:alias('mindiv'), kind:'int', required:true, display:'MIN DIV' },
   { key:'extra',    labels:alias('extra'), kind:'int', required:true, display:'EXTRA' },
-  { key:'fuelfactor',labels:alias('fuelfactor'), kind:'code', required:true, display:'FUEL FACTOR' },
+  /* REV 39 · plus obligatoire : hors feuille, et l'OFP ne le restitue pas au
+     format P00 ; la case vaut NIL motive a l'import (consigne 003, §B) */
+  { key:'fuelfactor',labels:alias('fuelfactor'), kind:'code', display:'FUEL FACTOR' },
 
   /* ---- cartouche ⑤ · masses — 6 ---- */
   { key:'oew',      labels:alias('oew'), kind:'int', required:true, display:'Masse à vide IF' },

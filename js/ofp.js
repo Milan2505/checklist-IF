@@ -24,8 +24,10 @@
 const OFP_URL = 'https://www.simbrief.com/api/xml.fetcher.php';
 const OFP_CLIENT = 'saisie-vol-if';
 /* version de l'objet normalise garde en stockage : un objet d'une autre
-   version est ignore au chargement, il faut reimporter */
-const OFP_VERSION = 1;
+   version est ignore au chargement, il faut reimporter.
+   2 (REV 39) : masse a vide, etat de surface et freinage de l'analyse
+   d'atterrissage, contraintes SID et STAR du navlog */
+const OFP_VERSION = 2;
 const OFP_MOIS = ['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 /* diagnostic (diagnostic.js, section « Repères OFP ») : dix chemins fixes,
    gardes avec l'objet normalise a la valeur brute du JSON, sans
@@ -148,6 +150,18 @@ function ofpNormaliser(j){
   const rLd = tlr ? ofpPiste(tlr.landing, de.plan_rwy) : null;
   const lnd = tlr && tlr.landing && typeof tlr.landing === 'object' ? tlr.landing : null;
 
+  /* REV 39 · contraintes SID et STAR : chaque point du navlog qui porte une
+     sid_star_altitude (« +3000 », « -29000 », « 8000 » ; [] quand vide).
+     montee : stage CLB, ou, sans stage, avant le TOC */
+  const cstr = [];
+  fixes.forEach((f, i)=>{
+    const alt = f ? ofpTxt(f.sid_star_altitude) : null;
+    if(!alt) return;
+    const st = ofpTxt(f.stage);
+    cstr.push({ id:ofpTxt(f.ident), alt:alt, sidStar:ofpVrai(f.is_sid_star),
+                montee: st ? /^CLB$/i.test(st) : (iToc < 0 || i < iToc) });
+  });
+
   return {
     v: OFP_VERSION,
     reperes: ofpReperes(j),                               /* diagnostic : valeurs brutes */
@@ -167,6 +181,8 @@ function ofpNormaliser(j){
     star: ofpTxt(g.star_ident) || (starNav ? ofpTxt(starNav.f.via_airway) : null),
     starTrans: ofpTxt(g.star_trans),
     steps: ofpBrut(g.stepclimb_string),
+    navlog: fixes.length > 0,                             /* REV 39 : sans navlog, ALT CSTR en NIL */
+    cstr: cstr,
     toc: toc ? { lat:ofpNum(toc.pos_lat), lon:ofpNum(toc.pos_long), oat:ofpNum(toc.oat) } : null,
     /* lot B · controles : route magnetique au TOC, masses maximales */
     tocTrackMag: toc ? ofpNum(toc.track_mag) : null,
@@ -176,7 +192,8 @@ function ofpNormaliser(j){
       zfw:kg(we.est_zfw), ramp:kg(fu.plan_ramp), taxi:kg(fu.taxi), trip:kg(fu.enroute_burn),
       cont:kg(fu.contingency), altn:kg(fu.alternate_burn), reserve:kg(fu.reserve),
       extra:kg(fu.extra), tow:kg(we.est_tow), ldw:kg(we.est_ldw),
-      cargo:kg(we.cargo), payload:kg(we.payload)
+      cargo:kg(we.cargo), payload:kg(we.payload),
+      oew:kg(we.oew)                                      /* REV 39 : controle de ZFW */
     },
     /* panneau Valeurs du vol (data/ofp_valeurs_map.js) */
     airline: ofpTxt(g.icao_airline), flightNumber: ofpTxt(g.flight_number),
@@ -198,7 +215,13 @@ function ofpNormaliser(j){
     } : null,
     ldgCond: lnd ? {
       flap: lnd.conditions ? ofpBrut(lnd.conditions.flap_setting) : null,
-      vref: lnd.distance_dry ? ofpNum(lnd.distance_dry.speeds_vref) : null
+      vref: lnd.distance_dry ? ofpNum(lnd.distance_dry.speeds_vref) : null,
+      /* REV 39 · autobrake arrivee (equipe/messages/005) : etat de surface
+         prevu (« dry », « wet ») et freinage de l'analyse d'atterrissage
+         sur piste seche et mouillee, tel quel (« MAX MAN » sur SK2801) */
+      surface: lnd.conditions ? ofpTxt(lnd.conditions.surface_condition) : null,
+      freinSec: lnd.distance_dry ? ofpTxt(lnd.distance_dry.brake_setting) : null,
+      freinMouille: lnd.distance_wet ? ofpTxt(lnd.distance_wet.brake_setting) : null
     } : null,
     ldg: rLd ? {
       id:ofpTxt(rLd.identifier), ils:ofpBrut(rLd.ils_frequency),
@@ -226,9 +249,11 @@ const OFP_FMT = {
   temp: x=> x === null || x === undefined ? null : String(Math.round(x) + 0),
   /* composante moyenne : HD si negative, TL sinon, trois chiffres */
   vent: c=> c === null || c === undefined ? null : (c < 0 ? 'HD' : 'TL')+String(Math.abs(Math.round(c))).padStart(3,'0'),
-  /* reduction et acceleration : elevation + 1500 / + 3000 ft, a la centaine */
-  red: e=> e === null || e === undefined ? null : String(Math.round((e + 1500) / 100) * 100),
-  acc: e=> e === null || e === undefined ? null : String(Math.round((e + 3000) / 100) * 100),
+  /* reduction et acceleration : elevation + 1500 / + 3000 ft, a la centaine
+     SUPERIEURE (§4 et §A.4 du dossier ; REV 39, la centaine la plus proche
+     donnait 1500 / 3000 a EKCH, 17 ft, au lieu de 1600 / 3100) */
+  red: e=> e === null || e === undefined ? null : String(Math.ceil((e + 1500) / 100) * 100),
+  acc: e=> e === null || e === undefined ? null : String(Math.ceil((e + 3000) / 100) * 100),
   cap: x=> x === null || x === undefined ? null : String(Math.round(x)).padStart(3,'0'),
   /* ddmmN/dddmm, minutes arrondies : 46.579, 11.642 donne 4635N/01139.
      Format releve sur le tutoriel (etapes 49, 50 et 57 : 0911N/12434 tape,
@@ -391,8 +416,11 @@ function ofpDerive(n){
     d.releves.push({ cle:k, ofp:d[k], plancher:String(pl[k]), type:String(n.type).toUpperCase(), origine:pl.origine });
     d[k] = String(pl[k]);
   });
-  /* paliers ; aucun : niveau de croisiere pose sur le TOC */
-  d.altCstr = d.steps && d.steps !== 'vide' ? d.steps : (d.crzFl ? 'TOC '+d.crzFl : null);
+  /* REV 39 · §2.5 : VERT REV · ALT CSTR lit les contraintes SID et STAR du
+     navlog, sans valeur par defaut (plus de « TOC FL350 ») ; ARRIVAL · VIA
+     est la transition d'approche, absente de l'OFP : « sinon NONE » */
+  d.altCstr = ofpAltCstr(n);
+  d.viaAppr = 'NONE';
   const r = ofpRoute(n.route, n.sid, n.star);
   d.airways = r ? (r.airways.length ? r.airways.join(' ') : 'vide') : null;
   d.pointsDct = r ? (r.dct.length ? r.dct.join(' ') : 'vide') : null;
@@ -436,7 +464,132 @@ function ofpDerive(n){
   d.desMach = dp.length === 3 ? ofpMach(dp[0]) : null;
   d.desIas = dp.length === 3 ? vit(dp[1]) : null;
   d.pilotId = null;                                        /* pose par ofpAdopter, jamais garde */
+  /* REV 39 · cases tenues par une regle du dossier ou NIL motive */
+  const R = ofpReglesRev39(n, d);
+  d.r = R.r; d.motifs = R.motifs; d.details = R.details;
   return d;
+}
+
+/* ------------------------------------------------------------
+   REV 39 · TABLE « SOURCE DE CHAQUE CASE » DU §A.4
+   Les cases que la feuille ne porte plus et que l'OFP ne donne pas tel
+   quel : une regle ecrite du dossier appliquee a une donnee de l'OFP, ou
+   NIL avec son motif. Jamais une valeur par defaut sans regle : une donnee
+   d'entree absente donne NIL, et le motif dit laquelle.
+   Rend { r: { cle: valeur }, motifs: { cle: motif du NIL },
+          details: { cle: d'ou vient la valeur, pour l'info-bulle } }.
+------------------------------------------------------------ */
+/* §5.1, APPROCHE LISSE PAR TYPE : « A318 à A21N » */
+const OFP_FAMILLE_A320 = ['A318','A319','A320','A321','A19N','A20N','A21N'];
+function ofpMasseVide(type){
+  return (typeof masseVideType !== 'undefined' ? masseVideType : require('./data/masses_vide.js').masseVideType)(type);
+}
+/* altitude d'une contrainte du navlog : « +3000 », « -29000 », « 8000 »,
+   « FL070 » ; rend { signe, ft }, ou null si illisible */
+function ofpCstrAlt(s){
+  const m = String(s == null ? '' : s).trim().match(/^([+-]?)\s*(?:FL\s*(\d{2,3})|(\d{3,5}))$/i);
+  if(!m) return null;
+  return { signe:m[1], ft: m[2] ? Number(m[2]) * 100 : Number(m[3]) };
+}
+/* §2.5, VERT REV · ALT CSTR : « point puis altitude au format 5000 ou
+   FL350 ». FL au-dessus de l'altitude de transition du depart (montee) ou
+   a partir du niveau de transition de l'arrivee (descente) ; le signe de
+   l'OFP (+ au-dessus, - au-dessous) est garde. Navlog absent : null (NIL) ;
+   aucune contrainte : « vide » */
+function ofpAltCstr(n){
+  if(!n || !n.navlog) return null;
+  const out = [];
+  (n.cstr || []).forEach(c=>{
+    const a = ofpCstrAlt(c.alt);
+    const t = c.montee ? n.origTransAlt : n.destTransLvl;
+    let v = c.alt;                                   /* illisible : tel que l'OFP l'ecrit */
+    if(a){
+      const fl = typeof t === 'number' && (c.montee ? a.ft > t : a.ft >= t);
+      v = a.signe+(fl ? 'FL'+String(Math.round(a.ft / 100)).padStart(3,'0') : String(a.ft));
+    }
+    out.push((c.id || 'NIL')+' '+v);
+  });
+  return out.length ? out.join(', ') : 'vide';
+}
+function ofpReglesRev39(n, d){
+  const r = {}, motifs = {}, details = {}, m = n.m || {};
+  const nil = (k, motif)=>{ r[k] = 'NIL'; motifs[k] = motif; };
+  const type = String(n.type || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+
+  /* §4 : MAX au decollage, c'est ce que le memo T.O attend */
+  r.autobrkdep = 'MAX';
+  /* equipe/messages/005 (remplace la regle LO / MED de 003) : freinage de
+     l'analyse d'atterrissage, distance_wet si la surface prevue est « wet »,
+     sinon distance_dry, recopie tel quel ; absent : NIL motive */
+  {
+    const lc = n.ldgCond;
+    const mouille = !!(lc && lc.surface && /^wet$/i.test(lc.surface));
+    const v = lc ? (mouille ? lc.freinMouille : lc.freinSec) : null;
+    const ch = 'tlr.landing.'+(mouille ? 'distance_wet' : 'distance_dry')+'.brake_setting';
+    if(v){
+      r.autobrkarr = v;
+      details.autobrkarr = ch+(lc.surface ? ' (surface '+lc.surface+')' : '');
+    }else nil('autobrkarr', 'absent de l\'OFP : '+(lc ? ch : 'analyse d\'atterrissage (tlr.landing)'));
+  }
+  /* §A.4 : premiere contrainte de la SID en montee, a defaut elevation de
+     depart + 3 000 ft, centaine superieure */
+  {
+    const c = (n.cstr || []).find(x=> x.sidStar && x.montee);
+    if(c){
+      const a = ofpCstrAlt(c.alt);
+      if(a){ r.altinit = String(a.ft); details.altinit = 'contrainte de SID au point '+c.id+' (« '+c.alt+' »)'; }
+      else nil('altinit', 'contrainte de SID illisible au point '+c.id+' : « '+c.alt+' »');
+    }else if(typeof n.origElev === 'number'){
+      r.altinit = String(Math.ceil((n.origElev + 3000) / 100) * 100);
+      details.altinit = 'aucune contrainte de SID dans le navlog : élévation '+(n.orig || 'de départ')+' '+n.origElev+' ft + 3 000, centaine supérieure';
+    }else nil('altinit', 'ni contrainte de SID dans le navlog, ni élévation de départ (origin.elevation)');
+  }
+  /* §A.4 : elevation d'arrivee + 200 ft, CAT I */
+  if(typeof n.destElev === 'number'){
+    r.da = String(Math.round(n.destElev) + 200);
+    details.da = 'élévation '+(n.dest || 'd\'arrivée')+' '+n.destElev+' ft + 200, CAT I ; un minimum charté plus haut l\'emporte';
+  }else nil('da', 'élévation d\'arrivée absente de l\'OFP (destination.elevation)');
+  /* §A.4 et §6.6 : 10 NM du seuil ; le point, l'OFP ne le porte pas */
+  r.inbound = '10';
+  nil('inbwpt', 'l\'OFP ne porte pas l\'approche : le FAF se lit au F-PLN une fois l\'approche insérée');
+  /* §9 : registre des masses a vide */
+  {
+    const mv = ofpMasseVide(type);
+    if(mv){
+      r.oew = String(mv.kg);
+      details.oew = 'registre du §9, '+type+(mv.approx ? ', valeur écrite « ≈ » au registre' : '')+' : '+mv.source;
+    }else nil('oew', type ? 'type '+type+' absent du registre des masses à vide (§9) : masse à donner par Milan (alerte du §A.2)'
+                          : 'type absent de l\'OFP (aircraft.icaocode)');
+  }
+  /* §5.1 : V2 de l'OFP + 10 */
+  if(d.v2 !== null && d.v2 !== undefined) r.clbinit = String(Number(d.v2) + 10);
+  else nil('clbinit', 'V2 absente de l\'OFP (analyse de piste)');
+  /* §5.1, approche lisse par type, sur le LW de l'OFP */
+  if(OFP_FAMILLE_A320.indexOf(type) >= 0){
+    if(typeof m.ldw === 'number'){
+      r.applisse = String(Math.round(2 * m.ldw / 1000 + 85));
+      details.applisse = 'famille A320 : 2 × LW '+(m.ldw / 1000).toFixed(1)+' t + 85';
+    }else nil('applisse', 'LW absente de l\'OFP (weights.est_ldw)');
+  }else if(d.vref !== null && d.vref !== undefined){
+    r.applisse = String(Number(d.vref) + 50);
+    details.applisse = (type === 'CRJX' ? 'CRJX : Vref volets 45' : 'autres types : Vref')+' '+d.vref+' + 50';
+  }else nil('applisse', 'Vref absente de l\'OFP (analyse de piste)');
+  /* §5.1 : 180 */
+  r.vfaf = '180';
+  /* §6.4 : Vapp - 5, relevee au plancher observe du type (§5.1) */
+  if(d.vapp !== null && d.vapp !== undefined){
+    let v = Number(d.vapp) - 5;
+    const pl = ofpPlancherType(n.type);
+    if(pl && pl.vplancher && v < pl.vplancher){
+      d.releves.push({ cle:'vplancher', ofp:String(v), plancher:String(pl.vplancher), type:type, origine:pl.origine });
+      v = pl.vplancher;
+    }
+    r.vplancher = String(v);
+  }else nil('vplancher', 'Vapp absente : Vref absente de l\'OFP (analyse de piste)');
+  /* hors feuille depuis la REV 39, et l'OFP ne les porte pas */
+  nil('fuelfactor', 'hors feuille depuis la REV 39 : réglage enregistré du §0.2 bis, non restitué par l\'OFP au format P00');
+  nil('modes', 'aucun code Mode-S dans l\'OFP SimBrief');
+  return { r:r, motifs:motifs, details:details };
 }
 
 /* ------------------------------------------------------------
@@ -470,6 +623,45 @@ function ofpValeurs(d){
   });
   return out;
 }
+/* REV 39 · source de chaque valeur que l'import ecrit : { cle: { src, ref,
+   motif, detail } }. src : 'OFP' (lue dans l'OFP), 'RÈGLE' (regle du
+   dossier appliquee a l'OFP, § dans ref), 'NIL' (motif). Les genres
+   viennent du registre (sources.genre, sources.ref, sources.motif) ;
+   un NIL rendu par une regle prend le motif de ofpReglesRev39. */
+function ofpSourcesValeurs(d){
+  const out = {};
+  ofpMaps().valeurs.forEach(e=>{
+    const v = e.v(d);
+    const s = v === null || v === undefined ? '' : String(v).trim();
+    if(!s) return;
+    if(/^nil$/i.test(s))
+      out[e.champ] = { src:'NIL', ref:e.ref || null, motif:(d.motifs && d.motifs[e.champ]) || e.motif || null };
+    else
+      out[e.champ] = { src:e.genre === 'regle' ? 'RÈGLE' : 'OFP', ref:e.ref || null, motif:null,
+                       detail:(d.details && d.details[e.champ]) || null, chemin:e.src || null };
+  });
+  return out;
+}
+/* REV 39 · compte des cases par source, pour la pastille d'en-tete :
+   cases venues de l'import (OFP, RÈGLE ou NIL selon sources), reprises de
+   la feuille (FEUILLE), saisies a la main (manuel), vides */
+function ofpCompteSources(etat, sources, cles){
+  const c = { OFP:0, 'RÈGLE':0, NIL:0, FEUILLE:0, manuel:0, vide:0 };
+  cles.forEach(k=>{
+    if(!ofpBrin(etat.values[k])){ c.vide++; return; }
+    if(etat.ofpVals && etat.ofpVals[k]){ c[(sources[k] && sources[k].src) || 'OFP']++; return; }
+    if(etat.auto && etat.auto[k]){ c.FEUILLE++; return; }
+    c.manuel++;
+  });
+  return c;
+}
+function ofpCompteTexte(c, total){
+  const p = [];
+  [['OFP','OFP'], ['RÈGLE','règle'], ['FEUILLE','feuille'], ['NIL','NIL'], ['manuel','manuel'], ['vide','vide']]
+    .forEach(([k, nom])=>{ if(c[k]) p.push(c[k]+' '+nom+(k === 'manuel' || k === 'vide' ? (c[k] > 1 ? 's' : '') : '')); });
+  return total+' cases : '+p.join(' · ');
+}
+
 /* etat : { values, auto, ofpVals } ; cles : toutes les cles du panneau.
    Rend le nouvel etat et les cles touchees, sans modifier etat. */
 function ofpCopie(etat){
@@ -719,7 +911,8 @@ if(typeof module !== 'undefined' && module.exports){
   module.exports = { ofpNum, ofpFixes, ofpAltn, ofpNormaliser, ofpValide, ofpDerive, ofpRoute, ofpMetar,
                      ofpTable, ofpLignes, ofpCellule, ofpCle, ofpMemeLigne, ofpSection, ofpNomFichier, OFP_FMT, OFP_VERSION,
                      ofpMinutes, ofpMach, ofpValeurs, ofpFusionValeurs, ofpComparaisons, ofpBilan,
-                     ofpBilanTexte, ofpReprendre, ofpRetablir, ofpAffiche, OFP_REPERES, ofpReperes };
+                     ofpBilanTexte, ofpReprendre, ofpRetablir, ofpAffiche, OFP_REPERES, ofpReperes,
+                     ofpSourcesValeurs, ofpCompteSources, ofpCompteTexte, ofpAltCstr, ofpCstrAlt };
 }
 
 /* ============================================================
@@ -789,12 +982,23 @@ function ofpDeriveCourant(){
 }
 
 /* valeurs OFP du panneau, recalculees seulement quand l'OFP ou le Pilot ID change */
-let ofpValsCache = { ofp:null, pilote:null, vals:null };
+let ofpValsCache = { ofp:null, pilote:null, vals:null, sources:null };
+function ofpValsMaj(){
+  if(ofpValsCache.ofp !== state.ofp || ofpValsCache.pilote !== state.pilote){
+    const d = ofpDeriveCourant();
+    ofpValsCache = { ofp:state.ofp, pilote:state.pilote, vals:ofpValeurs(d), sources:ofpSourcesValeurs(d) };
+  }
+}
 function ofpValsCourantes(){
   if(!state.ofp) return null;
-  if(ofpValsCache.ofp !== state.ofp || ofpValsCache.pilote !== state.pilote)
-    ofpValsCache = { ofp:state.ofp, pilote:state.pilote, vals:ofpValeurs(ofpDeriveCourant()) };
+  ofpValsMaj();
   return ofpValsCache.vals;
+}
+/* REV 39 · source de chaque valeur de l'import : OFP, RÈGLE ou NIL */
+function ofpSourcesCourantes(){
+  if(!state.ofp) return {};
+  ofpValsMaj();
+  return ofpValsCache.sources;
 }
 
 /* reporte dans les cases l'etat calcule par les fonctions pures */
@@ -816,6 +1020,10 @@ function ofpAppliquer(r, cles){
   });
   refreshValues();                 /* badges de comparaison et bilan (ofpPaintValeurs) */
   paintUnresolved();
+  /* REV 39 · bandeau et pastille se recalculent sur les valeurs courantes :
+     une case remplie par l'OFP n'est plus un manque de la feuille */
+  paintAlert();
+  paintBadge();
 }
 
 function ofpRemplirValeurs(d){
@@ -829,10 +1037,23 @@ function ofpRemplirValeurs(d){
 function ofpPaintValeurs(){
   const vals = ofpValsCourantes(), rev = ofpRev();
   const cmp = vals ? ofpComparaisons(ofpEtat(), vals, rev) : {};
+  const srcs = ofpSourcesCourantes();
   ofpCles().forEach(k=>{
     const inp = document.getElementById('f-'+k);
     if(!inp) return;
     const fld = inp.parentElement;
+    /* REV 39 · badge de la case : OFP, RÈGLE (§ en titre) ou NIL (motif) */
+    const s = state.ofpVals && state.ofpVals[k] ? srcs[k] : null;
+    if(s && s.src === 'RÈGLE'){
+      fld.setAttribute('data-src', 'regle');
+      inp.title = 'Règle '+(s.ref || 'du dossier')+(s.detail ? ' : '+s.detail : s.chemin ? ' : '+s.chemin : '');
+    }else if(s && s.src === 'NIL'){
+      fld.setAttribute('data-src', 'nil');
+      inp.title = 'NIL : '+(s.motif || 'aucune source');
+    }else{
+      fld.removeAttribute('data-src');
+      if(s) inp.title = 'Valeur importée de l\'OFP SimBrief'+(s.chemin ? ' ('+s.chemin+')' : '');
+    }
     let b = fld.querySelector('.fld-cmp');
     if(cmp[k] === undefined){ if(b) b.remove(); return; }
     if(!b){

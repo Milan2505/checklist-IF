@@ -25,8 +25,8 @@ function parseur(){
   ['js/data/registre_champs.js', 'js/data/fields.js', 'js/parser/registre.js', 'js/parser/labels.js',
    'js/parser/validate.js', 'js/parser/tables.js', 'js/parser/extract.js']
     .forEach(f=> vm.runInContext(lire(f), bac, { filename:f }));
-  vm.runInContext('this.api = { extractValues, normLabel, regFor, FIELDS, REGISTRE, '+
-    'etat:()=>({ nonReconnues, sectionsAbsentes }) };', bac);
+  vm.runInContext('this.api = { extractValues, normLabel, regFor, FIELDS, REGISTRE, REQUIRED, natureDocument, scanProse, '+
+    'etat:()=>({ nonReconnues, sectionsAbsentes, cartouche, formatLu }) };', bac);
   return bac;
 }
 const P = parseur();
@@ -66,7 +66,7 @@ function gabarit(txt, titre){
   }
   return rows;
 }
-[['airbus', gabarit(lire('briefing.md'), /^###\s+2\.5\b/), 39],
+[['airbus', gabarit(lire('briefing.md'), /^###\s+2\.5\b/), 40],
  ['a380', gabarit(lire('page_A380-800_FMS.md'), /^##\s+15\./), 79]].forEach(([f, rows, n])=>{
   const reg = R.champsFms(f).map(e=> e.section+'|'+e.libelle);
   egal(rows.length, n, f+' : lignes du gabarit');
@@ -127,6 +127,97 @@ ok(!plante, 'titre de section modifié : la lecture ne plante pas');
 const e2 = P.api.etat();
 ok(e2.sectionsAbsentes.some(s=> s.id === 'c3'), 'titre de section modifié : section ③ signalée absente');
 egal(v2 && Object.keys(v2).length, Object.keys(v0).length, 'titre de section modifié : les valeurs se lisent quand même');
+
+/* ------------------------------------------------------------
+   4 bis · REV 39 : FEUILLE REDUITE, PROSE, NATURE DU DOCUMENT
+   Feuille batie sur le gabarit REV 39 (douze champs SimBrief et deux
+   portes) avec les valeurs de la feuille SK2801 REV 37 des archives.
+------------------------------------------------------------ */
+console.log('· feuille REV 39');
+const REV37 = lire('archives/feuille_simbrief_SK2801_EKCH_LPPT_REV37.md');
+const F39 = [
+  '# FEUILLE SIMBRIEF : SAS2801 · EKCH → LPPT', '',
+  '**REV 39** · Temps 1 · SK2801 Copenhague → Lisbonne',
+  'Document de simulation. Aucune valeur opérationnelle réelle.', '',
+  '## §0.1 · Informations sur le vol (Flight Info)', '',
+  '| Champ | À taper |', '|---|---|',
+  '| Compagnie aérienne (Airline) | SAS |', '| Numéro du vol (Flight Number) | 2801 |',
+  '| Partir (Depart) | EKCH |', '| Arriver (Arrive) | LPPT |', '| Alterner (Alternate) | LPFR |',
+  '| Heure de départ (EOBT) | 1035 |', '',
+  'Source : horaire SAS.', '',
+  '## §0.2 · Informations sur l\'avion (Aircraft Info), partie visible', '',
+  '| Champ | À taper |', '|---|---|',
+  '| Type d\'aéronef (Aircraft) | A20N |', '| Variante ou cellule (Airframe) | A20N CFM |',
+  '| Profil d\'ascension (Climb) | 250/300/78 |', '| Profil de croisière (Cruise) | CI 19 |',
+  '| Profil de descente (Descent) | 78/300/250 |', '| Indicatif d\'appel ATC (ATC Callsign) | SAS2801 |', '',
+  '## ② Portes', '', '| Champ | Valeur |', '|---|---|', '| Porte départ | T3 |', '| Porte arrivée | T1 |', '',
+  '---', '', '**FIN · REV 39 · Simulation uniquement**', ''].join('\n');
+egal(R.formatFeuille(F39), 'rev39', 'format : feuille REV 39');
+egal(R.formatFeuille(REV37), 'complete', 'format : feuille REV 37, complète');
+const v39 = P.api.extractValues(F39), e39 = P.api.etat();
+egal(e39.formatLu, 'rev39', 'REV 39 : format lu par le parseur');
+egal(e39.cartouche && e39.cartouche.total, 14, 'REV 39 : la feuille se juge sur 14 valeurs');
+egal(e39.cartouche && e39.cartouche.resolues, 14, 'REV 39 : 14/14 valeurs lues');
+egal(e39.cartouche && e39.cartouche.unknown.length, 0, 'REV 39 : Variante et Profils ne sont pas des libellés inconnus ('+(e39.cartouche ? e39.cartouche.unknown.join(', ') : '')+')');
+egal(e39.nonReconnues.length, 0, 'REV 39 : aucune ligne non reconnue');
+egal(e39.sectionsAbsentes.map(s=> s.id).join(' '), '', 'REV 39 : aucune section absente (§0.1, §0.2, portes)');
+egal([v39.airline, v39.fltnum, v39.route, v39.degag, v39.eobt, v39.type, v39.callsign, v39.portedep, v39.portearr].join(' '),
+     'SAS 2801 EKCH → LPPT LPFR 1035 A20N SAS2801 T3 T1', 'REV 39 : valeurs lues');
+const sansPorte = P.api.extractValues(F39.replace('| Porte arrivée | T1 |', '| Porte arrivée | |')
+                                         .replace('| Profil de croisière (Cruise) | CI 19 |', '| Profil de croisière (Cruise) | |'));
+const es = P.api.etat();
+egal(es.cartouche.resolues+'/'+es.cartouche.total, '12/14', 'REV 39 : porte et profil vides, 12/14');
+egal(es.cartouche.missing.join(', '), 'Profil de croisière, Porte arrivée', 'REV 39 : manques nommés');
+egal(es.cartouche.missingKeys.join(', '), 'profil de croisiere, portearr', 'REV 39 : manques par clé');
+egal(sansPorte.portearr, undefined, 'REV 39 : porte vide non remplie');
+const sansTitres = P.api.extractValues(F39.replace('## ② Portes', '## Portes'));
+ok(P.api.etat().sectionsAbsentes.some(s=> s.id === 'c2' && s.cases.join(' ') === ''), 'REV 39 : titre des portes modifié, cartouche ② signalé');
+/* une feuille REV 38 complète se charge comme avant (REV 37 des archives) */
+const v37 = P.api.extractValues(REV37), e37 = P.api.etat();
+egal(e37.formatLu, 'complete', 'REV 37 : format complet');
+egal(e37.cartouche && e37.cartouche.total, P.api.REQUIRED.length, 'REV 37 : jugée sur les '+P.api.REQUIRED.length+' cases obligatoires');
+egal(P.api.REQUIRED.length, 48, 'cases obligatoires : 48 (Fuel Factor ne l\'est plus)');
+egal(e37.cartouche && e37.cartouche.resolues, 48, 'REV 37 : toutes les cases obligatoires lues');
+
+/* scanProse : la troisième colonne d'un tableau n'est pas une valeur */
+ok(/152° \/ 119 NM/.test(REV37), 'REV 37 : « Faro, 152° / 119 NM depuis LPPT » en colonne 3');
+const sansCart = REV37.replace(/\| Cap dégagement \|[^\n]*\n/, '').replace(/\| Distance dégagement \|[^\n]*\n/, '');
+ok(sansCart !== REV37, 'REV 37 sans cap ni distance de dégagement au cartouche');
+/* la prose du §2 cite Porto « (008° / 150 NM) » : on la retire aussi, pour
+   que seule la colonne 3 puisse encore fournir un cap */
+const sansProse = sansCart.replace(/Porto \(008° \/ 150 NM\)/, 'Porto');
+ok(sansProse !== sansCart, 'REV 37 : la prose « Porto (008° / 150 NM) » retirée');
+const v37b = P.api.extractValues(sansProse);
+ok(v37b.degcap === undefined && v37b.degdist === undefined, 'scanProse ne lit plus la colonne 3 : cap et distance restent vides ('+v37b.degcap+' / '+v37b.degdist+')');
+const prose = {}; P.api.scanProse('Dégagement LPFR, 152° / 119 NM depuis LPPT.', prose);
+ok(prose.degcap === '152' && prose.degdist === '119', 'scanProse lit toujours la prose hors tableau');
+const prose2 = {}; P.api.scanProse('| A | B |\n|---|---|\n| x | y |\n\n| Champ | Valeur | Note |\n|---|---|---|\n| Alterner | LPFR | 152° / 119 NM |', prose2);
+ok(prose2.degcap === undefined, 'scanProse : rien lu dans la 3e colonne');
+
+/* nature du document : titre, puis signature, puis l'ancien seuil */
+egal(P.api.natureDocument(lire('briefing.md'), 0).nature, 'dossier', 'briefing.md : dossier (titre « BRIEFING PRÉ-VOL »), même à 0 renvoi');
+egal(P.api.natureDocument(F39, 40).nature, 'feuille', 'feuille REV 39 : feuille (titre), même à 40 renvois');
+egal(P.api.natureDocument(REV37, 40).nature, 'feuille', 'feuille REV 37 : feuille (titre)');
+const sansH1 = F39.replace(/^# .*\n/, '');
+egal(P.api.natureDocument(sansH1, 40).motif, 'porte, compagnie et type lus', 'feuille REV 39 sans titre : reconnue à sa signature');
+egal(P.api.natureDocument('## §1 · x\n', 25).nature, 'dossier', 'sans titre ni signature : ancien seuil (25 renvois, 0 cellule)');
+egal(P.api.natureDocument('## §1 · x\n', 5).nature, 'feuille', 'sans titre ni signature : ancien seuil (5 renvois)');
+
+/* sources REV 39 : genre, référence et motif de chaque case du registre */
+/* autobrkarr : lu dans l'OFP depuis le correctif 005 (brake_setting), badge OFP */
+ok(!R.champ('autobrkarr').sources.genre && typeof R.champ('autobrkarr').sources.ofp === 'function', 'autobrkarr : source OFP (correctif 005)');
+const REGLES = { autobrkdep:'§4', altinit:'§A.4', thrred:'§4', accel:'§4', da:'§A.4',
+  vapp:'§6.2', inbound:'§A.4 et §6.6', bingo:'§3', mindiv:'§3', oew:'§9', clbinit:'§5.1', applisse:'§5.1', vfaf:'§5.1', vplancher:'§6.4' };
+Object.keys(REGLES).forEach(k=>{
+  const e = R.champ(k);
+  ok(e.sources.genre === 'regle' && e.sources.ref === REGLES[k] && typeof e.sources.ofp === 'function', k+' : règle '+REGLES[k]);
+});
+['inbwpt','fuelfactor','modes'].forEach(k=>{
+  const e = R.champ(k);
+  ok(e.sources.genre === 'nil' && !!e.sources.motif && typeof e.sources.ofp === 'function', k+' : NIL motivé');
+});
+egal(R.champsOnglet('valeurs').filter(e=> typeof e.sources.ofp !== 'function').map(e=> e.id).join(' '), 'portedep portearr',
+     'REV 39 : seules les deux portes ne viennent jamais de l\'import');
 
 /* ------------------------------------------------------------
    5 · SOURCES OFP SUR LES FIXTURES

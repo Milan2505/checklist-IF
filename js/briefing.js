@@ -44,12 +44,23 @@ function badgeRev(){
        lecture a echoue : on leve l'ambiguite sans crier. Uniquement quand aucun
        cartouche n'est reconnu — anomalie et cellules vides ont leur propre
        traitement. */
+    /* REV 39 · le compte suit les valeurs courantes (compteCourant,
+       alert.js) : apres l'import, il dit d'ou vient chaque case obligatoire */
+    const cc = compteCourant(cartouche);
     if(state.sheet && !cartouche){
       out.push('<span class="rev-note" title="Aucun des cinq cartouches du §A.4 n\'a été reconnu dans cette feuille">'+
                'feuille sans cartouche</span>');
-    }else if(state.sheet && cartouche && cartouche.resolues < cartouche.total){
-      out.push('<span class="rev-note" title="Cellules des cinq cartouches résolues à la lecture">'+
-               cartouche.resolues+'/'+cartouche.total+' cellules</span>');
+    }else if(state.sheet && state.ofp){
+      const cles = REQUIRED.map(e=> e.key);
+      const c = ofpCompteSources(ofpEtat(), ofpSourcesCourantes(), cles);
+      out.push('<span class="rev-note" title="Cases obligatoires par source : OFP, règle du dossier, feuille, NIL motivé, saisie, vide">'+
+               esc(ofpCompteTexte(c, cles.length))+'</span>');
+    }else if(state.sheet && cc && cc.resolues < cc.total){
+      out.push(cc.rev39
+        ? '<span class="rev-note" title="Valeurs de la feuille REV 39 (§0.1, §0.2, portes) lues ou remplies">'+
+          cc.resolues+'/'+cc.total+' valeurs</span>'
+        : '<span class="rev-note" title="Cellules des cinq cartouches résolues à la lecture">'+
+          cc.resolues+'/'+cc.total+' cellules</span>');
     }
   }
   if(!out.length) out.push('<span class="rev-chip chip-vide">aucun briefing</span>');
@@ -143,7 +154,11 @@ function applyDoc(txt){
              rev:rev, cells:cells, anomalies:0 };
   }
 
-  const dossier = cells < CELLULES_FEUILLE && countRefs(idx) >= RENVOIS_DOSSIER;
+  /* REV 39 · titre, puis signature d'une feuille, puis l'ancien seuil
+     (natureDocument, parser/extract.js) : une feuille reduite ne porte que
+     six cases obligatoires et deux titres § */
+  const dossier = natureDocument(txt, countRefs(idx), { cellules:CELLULES_FEUILLE, renvois:RENVOIS_DOSSIER })
+                    .nature === 'dossier';
   if(dossier){ state.doc = txt;   state.rev = rev;      docIdx = idx;   docDirty = true; }
   else       { state.sheet = txt; state.sheetRev = rev; sheetIdx = idx; sheetDirty = true; }
   /* seule la feuille du vol alimente les cases : le gabarit du dossier remplirait
@@ -157,8 +172,10 @@ function applyDoc(txt){
   }
   paintBadge();
   save();
+  const cc = dossier ? null : compteCourant(cartouche);
   return { refs:availableRefs().length, vals:vals, dossier:dossier, gabarit:false, rev:rev,
-           anomalies: cartouche ? (cartouche.bad.length + cartouche.unknown.length + cartouche.missing.length) : 0 };
+           rev39: !!(cc && cc.rev39), compte: cc,
+           anomalies: cc ? (cartouche.bad.length + cartouche.unknown.length + cc.manques.length) : 0 };
 }
 
 /* le chargement doit se voir : nature du fichier, valeurs reprises, couverture */
@@ -171,7 +188,13 @@ function announceDoc(r){
   const a = r.vals ? r.vals+' valeur'+(r.vals>1?'s':'')+' reprise'+(r.vals>1?'s':'')
                    : 'aucune valeur reconnue';
   /* l'anomalie de cartouche passe devant le reste : elle se corrige avant de voler */
-  if(r.anomalies){ toast(r.rev+' · feuille du vol — '+a+' · cartouche à vérifier'); return; }
+  if(r.anomalies){
+    toast(r.rev+' · feuille du vol — '+a+(r.rev39 && r.compte ? ' · '+r.compte.resolues+'/'+r.compte.total+' valeurs, feuille à vérifier'
+                                                              : ' · cartouche à vérifier'));
+    return;
+  }
+  /* REV 39 · feuille complete : ses quatorze valeurs, le reste viendra de l'OFP */
+  if(r.rev39){ toast(r.rev+' · feuille du vol — '+a+' · 14/14 valeurs, le reste vient de l\'OFP'); return; }
   toast(r.rev+' · feuille du vol — '+a+' · '+b);
 }
 

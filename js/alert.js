@@ -22,10 +22,35 @@ function alertGabarit(rev, cells){
   el.alert.hidden = false;
 }
 
+/* ------------------------------------------------------------
+   REV 39 · COMPTE VIVANT
+   Le cartouche lu fige ce que la FEUILLE portait. Une case absente de la
+   feuille mais remplie depuis (OFP, saisie) n'est plus un manque : le
+   bandeau et la pastille se recalculent sur les valeurs courantes. Partir
+   et Arriver se jugent sur « Partir → Arriver ». Un reglage sans case
+   (Variante, Profils) ne se remplit que dans la feuille.
+------------------------------------------------------------ */
+function caseRemplie(cle){
+  if(!cle) return false;
+  if(cle === '_dep' || cle === '_arr') return !!(state.values.route || '').trim();
+  return !!(state.values[cle] || '').trim();
+}
+function manquesCourants(c){
+  if(!c) return [];
+  const keys = c.missingKeys || [];
+  return c.missing.map((nom, i)=> ({ nom:nom, cle:keys[i] })).filter(m=> !caseRemplie(m.cle));
+}
+function compteCourant(c){
+  if(!c) return null;
+  const m = manquesCourants(c);
+  return { resolues:c.total - m.length, total:c.total, manques:m, rev39:c.format === 'rev39' };
+}
+
 /* bandeau d'anomalie : une case vide et signalee vaut mieux qu'une valeur fausse */
 function paintAlert(){
   const c = cartouche, parts = [];
   const pluriel = (n,s,p)=> n > 1 ? p : s;
+  const cc = compteCourant(c);
   if(c){
     if(c.bad.length) parts.push(
       c.bad.length+' '+pluriel(c.bad.length,'ligne ignorée','lignes ignorées')+
@@ -34,16 +59,18 @@ function paintAlert(){
       pluriel(c.unknown.length,'libellé non reconnu','libellés non reconnus')+' : '+c.unknown.join(', '));
     if(c.rejected.length) parts.push(
       pluriel(c.rejected.length,'valeur refusée','valeurs refusées')+' : '+c.rejected.join(' · '));
-    if(c.missing.length) parts.push(
-      pluriel(c.missing.length,'champ absent','champs absents')+' : '+c.missing.join(', '));
+    if(cc.manques.length) parts.push(
+      pluriel(cc.manques.length,'champ absent','champs absents')+' : '+cc.manques.map(m=> m.nom).join(', '));
   }
   const horsCart = refus.map(r=> r.label+' (ligne '+r.line+') — '+r.reason);
   /* Une cellule simplement absente n'est pas un cartouche mal forme : le
      dossier admet le marqueur MANQUE, motive en prose. Ne crier au defaut de
      format que quand la forme est reellement en cause. */
   const malForme = !!(c && (c.bad.length || c.unknown.length || c.rejected.length));
-  const titre = malForme ? 'Cartouche mal formé.'
-              : (c && c.missing.length) ? 'Cartouche incomplet — '+c.resolues+'/'+c.total+' cellules.'
+  const titre = malForme ? (cc && cc.rev39 ? 'Feuille mal formée.' : 'Cartouche mal formé.')
+              : (cc && cc.manques.length)
+                ? (cc.rev39 ? 'Feuille incomplète — '+cc.resolues+'/'+cc.total+' valeurs.'
+                            : 'Cartouche incomplet — '+cc.resolues+'/'+cc.total+' cellules.')
               : 'Valeur refusée à la lecture.';
   if(horsCart.length) parts.push(
     pluriel(horsCart.length,'hors cartouche','hors cartouche')+' : '+horsCart.join(' · '));
@@ -70,8 +97,8 @@ function validateSheet(){
     save();
   }else{
     cartouche = null; refus = []; trace = null;
-    nonReconnues = []; sectionsAbsentes = []; revValeurs = {};
-    state.nonReconnues = []; state.sectionsAbsentes = [];
+    nonReconnues = []; sectionsAbsentes = []; revValeurs = {}; formatLu = 'complete';
+    state.nonReconnues = []; state.sectionsAbsentes = []; state.formatFeuille = 'complete';
   }
   paintAlert();
   paintBadge();
@@ -96,7 +123,9 @@ function paintUnresolved(){
     const nr = ko.indexOf(k) >= 0 && !(state.values[k]||'').trim();
     inp.parentElement.classList.toggle('unresolved', nr);
     if(nr) inp.title = 'Attendu au cartouche, non résolu à la lecture — voir le bandeau';
-    else if(!state.auto[k]) inp.removeAttribute('title');
+    /* REV 39 · une case de l'import garde son titre : source OFP, regle
+       (§) ou motif du NIL (ofpPaintValeurs, ofp.js) */
+    else if(!state.auto[k] && !(state.ofpVals && state.ofpVals[k])) inp.removeAttribute('title');
   });
 }
 

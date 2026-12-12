@@ -57,7 +57,9 @@ egal(C.cycleAirac(new Date(Date.UTC(2026, 0, 21))), '2513', 'AIRAC du 21/01/2026
 let l = alertes({ feuille:true, values:{}, nonReconnues:[{ ligne:48, section:'③ Vitesses et trajectoire', texte:'| Vitesse d\'aproche | 142 |' }] });
 ok(de(l, 'lignes_non_reconnues').length === 1 && /l\.48 \(③/.test(de(l, 'lignes_non_reconnues')[0].lignes[0]), 'ligne non reconnue : citée avec ligne et section');
 egal((de(l, 'lignes_non_reconnues')[0] || {}).gravite, 'info', 'ligne non reconnue : info');
-ok(de(l, 'obligatoire_vide').length === 1 && de(l, 'obligatoire_vide')[0].champs.length === 49, 'feuille vide : 49 cases obligatoires vides, une alerte');
+/* REV 39 · Fuel Factor n'est plus obligatoire (consigne 003, §B) : 48 */
+ok(de(l, 'obligatoire_vide').length === 1 && de(l, 'obligatoire_vide')[0].champs.length === 48, 'feuille vide : 48 cases obligatoires vides, une alerte');
+ok(!de(l, 'obligatoire_vide')[0].champs.some(c=> c.id === 'fuelfactor'), 'REV 39 : Fuel Factor hors des cases obligatoires');
 egal((de(l, 'obligatoire_vide')[0] || {}).gravite, 'avertissement', 'case obligatoire de Valeurs vide : avertissement');
 
 l = alertes({ feuille:true, values:{ type:'A20N' }, sectionsAbsentes:[{ id:'c3', titre:'Cartouche ③ · Vitesses et trajectoire', cases:['vapp'] }] });
@@ -69,6 +71,23 @@ const fv = de(l, 'obligatoire_vide_fms')[0] || { champs:[] };
 ok(fv.gravite === 'bloquant' && fv.champs.length === 1 && fv.champs[0].id === 'airbus.perf_take_off.v1', 'ligne FMS obligatoire sans valeur : bloquant, V1 citée');
 egal((de(l, 'coord_format')[0] || {}).gravite, 'bloquant', 'coordonnée avec lettre de longitude est : bloquant');
 ok(!de(l, 'section_absente').length, 'section SAISIE FMS présente : pas d\'alerte');
+/* REV 39 · feuille réduite : aucune section SAISIE FMS attendue */
+l = alertes({ feuille:true, formatFeuille:'rev39', values:{ type:'A20N' } });
+egal(de(l, 'section_absente').length, 0, 'feuille REV 39 sans SAISIE FMS : pas d\'alerte « section absente »');
+l = alertes({ feuille:true, formatFeuille:'complete', values:{ type:'A20N' } });
+egal(de(l, 'section_absente').length, 1, 'feuille REV 38 sans SAISIE FMS : alerte « section absente » gardée');
+
+/* REV 39 · contrôle de ZFW (§A.4 « Masse à vide et ZFW ») : masse à vide
+   de l'OFP contre masse à vide IF, seuil 500 kg */
+l = alertes({ feuille:false, ofp:Object.assign({}, OFP_MIN, { m:{ oew:46000, payload:12833 } }), values:{} });
+egal((de(l, 'oew_zfw')[0] || {}).gravite, 'avertissement', 'oew OFP 46 000, A20N IF 44 300 (registre §9) : avertissement');
+ok(/Regénérer avec ZFW forcé à 57133 kg/.test((de(l, 'oew_zfw')[0] || {}).message || ''), 'ZFW à forcer : 44 300 + 12 833 = 57133 ('+((de(l, 'oew_zfw')[0] || {}).message)+')');
+l = alertes({ feuille:false, ofp:Object.assign({}, OFP_MIN, { m:{ oew:44339, payload:12833 } }), values:{} });
+egal(de(l, 'oew_zfw').length, 0, 'oew OFP 44 339, IF 44 300 : écart 39 kg, pas d\'alerte');
+l = alertes({ feuille:false, ofp:Object.assign({}, OFP_MIN, { m:{ oew:44339, payload:12833 } }), values:{ oew:'43000' } });
+ok(/forcé à 55833 kg/.test((de(l, 'oew_zfw')[0] || {}).message || ''), 'case Masse à vide IF saisie (43 000) : elle prime sur le registre');
+l = alertes({ feuille:false, ofp:Object.assign({}, OFP_MIN, { type:'B738', m:{ oew:41000, payload:12000 } }), values:{} });
+egal(de(l, 'oew_zfw').length, 0, 'type absent du registre §9 et case vide : pas de contrôle');
 
 l = alertes({ feuille:true, values:{ type:'B738' } });
 egal(de(l, 'type_inconnu').length, 1, 'type B738 : inconnu de fms_types.js');
@@ -280,6 +299,7 @@ function gabaritTextes(fichier, titre){
 /* ------------------------------------------------------------
    2 · LES DEUX FIXTURES, IMPORTEES PROPREMENT
 ------------------------------------------------------------ */
+const OFP_MASSE_IF = t=>{ const e = require(path.join(RACINE, 'js/data/masses_vide.js')).masseVideType(t); return e ? e.kg : null; };
 const DOSSIER = path.join(RACINE, 'exemples_simbrief');
 const fixtures = fs.existsSync(DOSSIER) ? fs.readdirSync(DOSSIER).filter(f=> /\.json$/i.test(f)).sort() : [];
 if(!fixtures.length){
@@ -294,7 +314,20 @@ if(!fixtures.length){
   console.log('· '+f+' : '+c.bloquant+' bloquante(s), '+c.avertissement+' avertissement(s), '+c.info+' info(s) · '+
               la.map(a=> a.regle).join(' '));
   egal(c.bloquant, 0, f+' : aucune alerte bloquante');
-  ok(ctx.fms.length === (n.type === 'A388' ? 79 : 39), f+' : lignes FMS du type dans le contexte');
+  ok(ctx.fms.length === (n.type === 'A388' ? 79 : 40), f+' : lignes FMS du type dans le contexte ('+ctx.fms.length+')');
+  egal(de(la, 'oew_zfw').length, n.m && typeof n.m.oew === 'number' && Math.abs(n.m.oew - (OFP_MASSE_IF(n.type) || n.m.oew)) > 500 ? 1 : 0,
+       f+' : contrôle de ZFW selon l\'écart réel');
+  /* REV 39 · OFP SK2801 réel : oew 44 339, A20N IF 44 300, pas d'alerte ;
+     copie à 46 000 : alerte, ZFW à forcer 44 300 + 12 833 = 57 133 */
+  if(n.callsign === 'SAS2801'){
+    egal(n.m.oew, 44339, f+' : weights.oew lu');
+    egal(de(la, 'oew_zfw').length, 0, f+' : écart de 39 kg, pas d\'alerte ZFW');
+    const j2 = JSON.parse(JSON.stringify(j)); j2.weights.oew = '46000';
+    const n2 = OFP.ofpNormaliser(j2);
+    const la2 = A.controler(A.controleContexte({ values:r.values, auto:{}, ofpVals:r.ofpVals, ofp:n2, feuille:false, maintenant:MAINTENANT }));
+    ok(/Regénérer avec ZFW forcé à 57133 kg/.test((de(la2, 'oew_zfw')[0] || {}).message || ''),
+       f+' : copie à oew 46 000, alerte « ZFW forcé à 57133 kg »');
+  }
 });
 
 console.log('\n'+passes+' contrôle'+(passes > 1 ? 's' : '')+' passé'+(passes > 1 ? 's' : '')+', '+

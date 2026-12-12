@@ -67,7 +67,10 @@ function readValues(lines){
       }
       const e = regFor(label);
       if(!e){
-        rows.push({ line:i+1, label:label, ok:false, unknown:true, reason:'libellé non reconnu', titre:t.titre });
+        /* REV 39 · la cellule est gardee : Variante et les trois Profils du
+           §0.2 n'ont pas de case, mais comptent parmi les quatorze valeurs */
+        rows.push({ line:i+1, label:label, ok:false, unknown:true, reason:'libellé non reconnu', titre:t.titre,
+                    raw:cleanCell(cells[col] || '') });
         continue;
       }
       const raw = cleanCell(cells[col] || '');
@@ -127,7 +130,26 @@ function zonesCartouche(lines, read){
   });
 }
 
-function readCartouche(lines, read){
+/* ------------------------------------------------------------
+   REV 39 · une feuille reduite ne porte que quatorze valeurs (registre :
+   FEUILLE_REV39). Le cartouche les juge elles seules : les 49 cases
+   obligatoires viennent desormais de l'OFP. Un reglage sans case
+   (Variante, Profils) compte s'il porte une valeur.
+------------------------------------------------------------ */
+const VIDE_FEUILLE = /^(?:|—|-|–|auto|\.\.\.|…)$/i;
+function valeursRev39(read){
+  const vals = read.vals, lues = {};
+  read.rows.forEach(r=>{
+    if(!r.unknown) return;
+    const k = sansCaseConnu(r.label);
+    if(k && r.raw && !VIDE_FEUILLE.test(r.raw.trim())) lues[k] = r.raw;
+  });
+  return FEUILLE_REV39.map(f=> Object.assign({}, f, {
+    lue: f.cle ? vals[f.cle] !== undefined : lues[f.sansCase] !== undefined
+  }));
+}
+
+function readCartouche(lines, read, format){
   const zones = zonesCartouche(lines, read);
   const dansZone = i => zones.some(z => i >= z.from && i < z.to);
 
@@ -135,9 +157,12 @@ function readCartouche(lines, read){
   read.rows.forEach(r=>{
     const nom = cleanCell(r.label) || ('ligne '+r.line);
     /* forme du tableau et libelles inconnus : seulement dans les cartouches,
-       sinon le §0 entier remonterait au bandeau a chaque chargement */
+       sinon le §0 entier remonterait au bandeau a chaque chargement. Un
+       reglage du formulaire connu sans case n'est pas une anomalie : la
+       feuille REV 39 met Variante et les Profils dans un tableau a deux
+       colonnes, avec Type et Indicatif. */
     if(r.shape){ if(dansZone(r.line-1)) bad.push(nom); return; }
-    if(r.unknown){ if(dansZone(r.line-1)) unknown.push(nom); return; }
+    if(r.unknown){ if(dansZone(r.line-1) && !sansCaseConnu(r.label)) unknown.push(nom); return; }
     if(!r.key) return;                                   /* ignore volontairement */
     if(r.ok){ vus[r.key] = 1; return; }
     /* AUTO ou cellule vide n'est pas un refus : la ligne n'a rien tenté.
@@ -157,9 +182,22 @@ function readCartouche(lines, read){
   /* aucun cartouche reconnu ET aucune des 34 lue : le fichier n'en porte pas */
   if(!zones.length && !Object.keys(vus).length) return null;
 
+  if(format === 'rev39'){
+    /* les quatorze valeurs de la feuille, rien d'autre : un refus d'une
+       autre case n'est pas compte ici (refus, extract.js, le garde) */
+    const f = valeursRev39(read);
+    const keys14 = {};
+    FEUILLE_REV39.forEach(x=>{ if(x.cle) keys14[x.cle] = 1; });
+    const manque = f.filter(x=> !x.lue && !(x.cle && refuse[x.cle]));
+    return { bad:bad, unknown:unknown, rejected:rejected,
+             missing:manque.map(x=> x.libelle), missingKeys:manque.map(x=> x.cle || x.sansCase),
+             zones:zones, unresolved:Object.keys(refuse).filter(k=> keys14[k]).concat(manque.filter(x=> x.cle).map(x=> x.cle)),
+             total:f.length, resolues:f.filter(x=> x.lue).length, format:'rev39' };
+  }
   return { bad:bad, unknown:unknown, rejected:rejected, missing:manques.map(e=>e.display),
+           missingKeys:manques.map(e=> e.key),
            zones:zones, unresolved:unresolved, total:REQUIRED.length,
-           resolues:REQUIRED.filter(e=>vus[e.key]).length };
+           resolues:REQUIRED.filter(e=>vus[e.key]).length, format:'complete' };
 }
 
 /* ------------------------------------------------------------
@@ -185,9 +223,21 @@ function readCartouche(lines, read){
    c'est par ce chemin que « DEP RWY EXPECTED 04R » remplit encore une
    piste laissee en AUTO au §0.
 ------------------------------------------------------------ */
+/* REV 39 · la troisieme colonne d'un tableau (« Note », « Source ») est un
+   commentaire, pas une valeur : « Faro, 152° / 119 NM depuis LPPT » a cote
+   de « Alterner | LPFR » posait cap et distance du degagement depuis une
+   remarque. Les colonnes 3 et suivantes sont retirees avant la prose. */
+function sansTroisiemeColonne(txt){
+  return String(txt).split('\n').map(l=>{
+    if(!/^\s*\|/.test(l) || SEPARATEUR.test(l)) return l;
+    const c = cellsOf(l);
+    return c.length >= 3 ? '| '+c[0]+' | '+c[1]+' |' : l;
+  }).join('\n');
+}
 function scanProse(txt, out, refusees){
   const libre = k => out[k] === undefined && !(refusees && refusees.has(k));
   let m;
+  txt = sansTroisiemeColonne(txt);
   /* "258° / 42 NM depuis LEBL" — cap et distance du degagement */
   m = txt.match(/(\d{1,3})\s*°\s*\/\s*(\d{1,4})\s*NM/);
   if(m){ if(libre('degcap')) out.degcap = m[1]; if(libre('degdist')) out.degdist = m[2]; }

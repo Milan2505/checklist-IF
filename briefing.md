@@ -283,7 +283,7 @@ Sous chaque tableau, la source de chaque valeur, en prose. Pas de colonne « Val
 | Autobrake départ | règle §4 | `MAX` |
 | Piste arrivée | OFP | `destination.plan_rwy` |
 | Porte arrivée | observation `[RDR]` | comme la porte de départ |
-| Autobrake arrivée | règle REV 39, à valider (§8) | `LO` ; `MED` si la piste d'atterrissage de l'OFP fait moins de 2 500 m ou n'est pas sèche |
+| Autobrake arrivée | OFP | `tlr.landing.distance_dry.brake_setting`, ou `distance_wet` quand `tlr.landing.conditions.surface_condition` vaut `wet` ; recopié tel quel (par exemple `MAX MAN`, freinage manuel maximal). Absent : `NIL` |
 | Dégagement | OFP | `alternate[0].icao_code` ; la feuille le donne au §0.1 |
 | Cap dégagement | OFP | `alternate[0].track_mag` |
 | Distance dégagement | OFP | `alternate[0].gc_distance` |
@@ -1543,7 +1543,7 @@ OFP de moins de 2 h · MIN DIV et BINGO calculés · distance MCDU = distance OF
 | **A388 : champs remplis par l'import** (§7.A) | un deuxième vol A388 après import | REV 33 |
 | **Gabarit SAISIE FMS famille A320** (§2.5) : pages INIT 2/2 et PERF APPR, champ LDG CONF | un vol famille A320 : chaque nom de page et de champ se lit à l'écran | REV 37 |
 | **Gestes de l'onglet FMS Airbus dans le build** (§2.4) : pages HOLD et AIRWAYS, RAD NAV saisi à la main | un vol : chaque page s'ouvre ou ne s'ouvre pas, et la course ILS affichée se compare à la piste | REV 36 |
-| **Cran d'autobrake arrivée** (§A.4, règle REV 39) : LO, et MED sous 2 500 m de piste ou sur piste non sèche | décision de Milan : la règle est validée, corrigée ou remplacée | REV 39 |
+| **Cran d'autobrake arrivée** (§A.4) : SimBrief le donne dans l'analyse d'atterrissage (`brake_setting`, Milan le 12/12/2026). Sur l'OFP SK2801, la seule valeur est `MAX MAN`, qui n'est pas un cran d'autobrake | un OFP généré avec un cran d'autobrake choisi dans SimBrief : la valeur lue est LO, MED ou MAX, ou elle ne l'est pas | REV 39 |
 | **Chemins JSON de l'OFP** (§A.4, table « source de chaque case ») : vérifiés sur un OFP réel | Claude Code les vérifie sur `exemples_simbrief/`, OFP SK2801 rapatrié par l'API SimBrief le 12/12/2026 | REV 39 |
 | **Ligne JTSN GW du gabarit A388 sur A350** (§A.6) : l'A350-900 réel n'a pas de vidange carburant, l'A350-1000 en a une | un vol A359 ou A35K : la ligne existe au FMS ou n'existe pas | REV 38 |
 | **Vapp A320neo** (§6.2) : un point de rang 2 | la Vapp du MCDU et la vitesse tenue en finale sur SK2801, puis un vol à une masse écartée d'au moins 6 t | REV 38 |

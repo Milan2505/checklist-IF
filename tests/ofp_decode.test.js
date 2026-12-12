@@ -115,7 +115,7 @@ fichiers.forEach(f=>{
   console.log('· '+f+' : type '+n.type+', table '+table+', '+(L ? L.rows.length : 0)+' lignes');
   ok(table === 'A320' || table === 'A388', f+' : type '+n.type+' sans gabarit');
   if(!L) return;
-  egal(L.rows.length, table === 'A388' ? 79 : 39, f+' : nombre de lignes');
+  egal(L.rows.length, table === 'A388' ? 79 : 40, f+' : nombre de lignes');
   L.rows.forEach((r, i)=>{
     const c = r.cell, v = sansControle(c), ou = f+' ligne '+(i+1)+' ('+r.page+' · '+r.champ+')';
     ok(typeof c === 'string' && c.trim() !== '' && v.trim() !== '', ou+' : cellule vide');
@@ -143,8 +143,12 @@ function verifier(nom, L, attendus){
   });
 }
 
+/* chaque fixture est exigee seulement si son fichier est la : le depot
+   local peut n'en porter qu'une partie (12/12/2026 : seul l'OFP SK2801) */
+const fixtureLa = re=> fichiers.some(f=> re.test(f));
 const dlh = parIndicatif.DLH860;
-ok(SANS_FIXTURES || !!dlh, 'fixture DLH860 absente');
+if(!fixtureLa(/DLH860/i)) console.log('· fixture DLH860 absente (hors git) : contrôles DLH860 SAUTÉS');
+ok(!fixtureLa(/DLH860/i) || !!dlh, 'fixture DLH860 présente mais illisible');
 if(dlh){
   console.log('· DLH860 EDDM-LFMN, A20N : valeurs du LIDO');
   verifier('DLH860', dlh.L, {
@@ -158,7 +162,7 @@ if(dlh){
     'F-PLN · Points hors airway':'BAKOR ATPED LUSIL EVANO ENOBA',
     'F-PLN · Points en coordonnées':'4635N/01139',
     'ARRIVAL · APPR':'vide', 'ARRIVAL · VIA':'NONE', 'ARRIVAL · STAR':'BORD8R',
-    'VERT REV · ALT CSTR':'TOC FL350', 'F-PLN · DIST':'473',
+    'F-PLN · DIST':'473',
     'PERF APPR · ILS':'vide', 'PERF APPR · TRANS LVL':'FL060', 'PERF APPR · VAPP':'140',
     'PERF APPR · LDG CONF':'FULL', 'RAD NAV · VOR1/ILS':'vide', 'RAD NAV · CRS':'223',
     'HOLD · Point':'vide'
@@ -171,10 +175,13 @@ if(dlh){
     'CRZ · STEP ALTS':'vide', 'INIT · TRIP WIND':'HD006', 'INIT · TROPO':'39713',
     'INIT · ALTN RTE':'LANK8X LANKO LANK1G',
     'T.O · TRANS':'5000', 'CLB · TRANS':'5000', 'T.O · THR RED':'3000', 'T.O · ACCEL':'4500',
-    'GA · THR RED':'1500', 'GA · ACCEL':'3000',
+    /* REV 39 : centaine superieure (§4) sur l'elevation de LFMN de l'OFP */
+    'GA · THR RED':String(Math.ceil((dlh.n.destElev + 1500) / 100) * 100),
+    'GA · ACCEL':String(Math.ceil((dlh.n.destElev + 3000) / 100) * 100),
     'T.O · FLAPS':'1', 'T.O · Poussée':'FLEX', 'T.O · Température FLEX':'67', 'T.O · PACKS':'ON',
     'APPR · MAG WIND':'330/11', 'APPR · OAT':'11', 'APPR · QNH':'1026'
   });
+  ok(!/^TOC\b/.test(val(dlh.L, 'VERT REV', 'ALT CSTR')), 'DLH860 · ALT CSTR : plus de « TOC FL350 » (REV 39)');
   egal(dlh.d.rwyArr, '22R', 'DLH860 · piste arrivée');
   egal(dlh.d.vref, '135', 'DLH860 · VREF (distance_dry)');
   /* le LIDO tronque les vitesses : le JSON ne doit pas */
@@ -183,7 +190,8 @@ if(dlh){
 }
 
 const n388 = parIndicatif.N388SB;
-ok(SANS_FIXTURES || !!n388, 'fixture N388SB absente');
+if(!fixtureLa(/N388/i)) console.log('· fixture N388SB absente (hors git) : contrôles N388SB SAUTÉS');
+ok(!fixtureLa(/N388/i) || !!n388, 'fixture N388SB présente mais illisible');
 if(n388){
   console.log('· N388SB LFPG-DXXX, A388 : valeurs du LIDO');
   verifier('N388SB', n388.L, {
@@ -204,7 +212,10 @@ if(n388){
     'T.O · PACKS':'ON', 'T.O · ANTI-ICE':'ENG ONLY',
     'T.O · THR RED':'1900', 'T.O · ACCEL':'3400', 'T.O · TRANS':'5000', 'T.O · EO ACCEL':'3400',
     'DES · TRANS':'FL041', 'APPR · TRANS':'FL041',
-    'GA · THR RED':'1600', 'GA · ACCEL':'3100', 'GA · TRANS':'3100', 'GA · EO ACCEL':'3100',
+    /* REV 39 : centaine superieure (§4) sur l'elevation d'arrivee de l'OFP */
+    'GA · THR RED':String(Math.ceil((n388.n.destElev + 1500) / 100) * 100),
+    'GA · ACCEL':String(Math.ceil((n388.n.destElev + 3000) / 100) * 100),
+    'GA · TRANS':'3100', 'GA · EO ACCEL':String(Math.ceil((n388.n.destElev + 3000) / 100) * 100),
     'APPR · MAG WIND':'200/10', 'APPR · OAT':'32', 'APPR · QNH':'1013',
     'APPR · CONF':'FULL', 'APPR · VAPP':'132', 'APPR · BARO':'NIL',
     'FUEL&LOAD · ZFWCG':'NIL', 'T.O · THS FOR':'NIL'
@@ -301,7 +312,10 @@ ok(!!secSk && secSk.rows.length === 39, 'SK2801 REV 37 : section SAISIE FMS A20N
 const ctxSk = { values:{}, sheet:secSk ? secSk.rows : null };
 const Lsk = OFP.ofpLignes(nSk, ctxSk);
 const ligneSk = (L, p, c)=> L.rows.find(r=> r.page === p && r.champ === c) || {};
-egal(Lsk.rows.length, 39, 'SK2801 + OFP : 39 lignes, compte inchangé');
+/* la feuille REV 37 porte 39 lignes ; le gabarit REV 39 en a 40 (ARRIVAL ·
+   TRANS) : la ligne absente de la feuille vient de l'OFP */
+egal(Lsk.rows.length, 40, 'SK2801 + OFP : 40 lignes, celles du gabarit REV 39');
+egal(ligneSk(Lsk, 'ARRIVAL', 'TRANS').cell, 'NONE', 'SK2801 + OFP · ARRIVAL · TRANS : NONE, ligne absente de la feuille REV 37');
 ok(Lsk.rows.every(r=> typeof r.cell === 'string' && r.cell && ['OFP', 'REV', null].indexOf(r.src) >= 0),
    'SK2801 + OFP : une valeur et une source par ligne');
 ok(Lsk.rows.every(r=> !r.cmp || (r.src === 'OFP' && r.cmp.src === 'REV' && !OFP.ofpMemeLigne(r.cmp.v, r.cell))),
@@ -350,10 +364,10 @@ const v1r = ligneSk(Lret, 'PERF TAKE OFF', 'V1');
 ok(v1r.cell === 'contrôle : 141' && v1r.src === 'REV' && v1r.cmp && v1r.cmp.src === 'OFP' && v1r.cmp.v === 'contrôle : 143',
    'V1 rétablie : contrôle : 141 de la feuille, badge REV, « OFP 143 » dessous');
 egal(ligneSk(Lret, 'PERF TAKE OFF', 'VR').cell, 'contrôle : 147', 'V1 rétablie : VR reste à l\'OFP');
-/* regle 5 : l'export ecrit la valeur affichee, 39 lignes */
+/* regle 5 : l'export ecrit la valeur affichee, 40 lignes */
 [['sans clic', ctxSk, Lsk], ['V1 rétablie', { values:{}, sheet:ctxSk.sheet, retablis:{ [cleV1]:1 } }, Lret]].forEach(([nom, cx, L])=>{
   const s = bac.saisieFms(OFP.ofpSection(nSk, cx), /^## SAISIE FMS A20N\b/);
-  egal(s.rows.length, 39, 'export SK2801 + OFP, '+nom+' : 39 lignes');
+  egal(s.rows.length, 40, 'export SK2801 + OFP, '+nom+' : 40 lignes');
   egal(s.rows.map(r=> r.saisie).join('\n'), L.rows.map(r=> r.cell).join('\n'), 'export SK2801 + OFP, '+nom+' : valeurs affichées');
 });
 /* BARO (table A388) : la DA du panneau Valeurs ; saisie a la main, elle reste, sans badge */
@@ -386,8 +400,14 @@ const CLES = parseur.FIELDS.map(f=> f[0]);
 const MAPV = require(path.join(RACINE, 'js/data/ofp_valeurs_map.js')).OFP_VALEURS_MAP;
 ok(MAPV.every(e=> CLES.indexOf(e.champ) >= 0), 'valeurs : toute entrée de la table est une clé de FIELDS');
 ok(new Set(MAPV.map(e=> e.champ)).size === MAPV.length, 'valeurs : une seule entrée par clé');
-['portedep','portearr','autobrkdep','autobrkarr','da','inbound','inbwpt','oew','clbinit','applisse','vfaf','vplancher','altinit']
+/* REV 39 : seules les deux portes restent hors import (observations) */
+['portedep','portearr']
   .forEach(k=> ok(!MAPV.some(e=> e.champ === k), 'valeurs : '+k+' n\'est jamais rempli par l\'OFP'));
+ok(MAPV.some(e=> e.champ === 'autobrkarr' && e.genre === 'ofp'), 'valeurs : autobrkarr lu dans l\'OFP (brake_setting, correctif 005)');
+['autobrkdep','da','inbound','oew','clbinit','applisse','vfaf','vplancher','altinit','thrred','accel','bingo','mindiv','vapp']
+  .forEach(k=> ok(MAPV.some(e=> e.champ === k && e.genre === 'regle' && e.ref), 'valeurs : '+k+' rempli par une règle du dossier, § cité'));
+['inbwpt','fuelfactor','modes']
+  .forEach(k=> ok(MAPV.some(e=> e.champ === k && e.genre === 'nil' && e.motif), 'valeurs : '+k+' NIL motivé'));
 
 function valeursDe(f){
   const { n, j } = parIndicatif[f];
@@ -397,20 +417,38 @@ function valeursDe(f){
 }
 const ATTENDU_V = {
   DLH860: { airline:'DLH', fltnum:'860', route:'EDDM → LFMN', eobt:'1120', type:'A20N', callsign:'DLH860',
-    immat:'N251SB', finnum:'251', selcal:null, modes:null, fuelfactor:null, airac:'2611', taxitime:'20 / 8', blocktime:'1:40',
+    immat:'N251SB', finnum:'251', selcal:null, modes:'NIL', fuelfactor:'NIL', airac:'2611', taxitime:'20 / 8', blocktime:'1:40',
     fl:'350', pax:'166', fret:'4141', payload:'17318', zfw:'61657', extra:'0', pilotid:'1312837',
     rte:'TURB7Q TURBU Y107 TOBSO DCT BAKOR DCT ATPED DCT LUSIL DCT EVANO DCT ENOBA Z185 BORDI BORD8R',
     piste:'08L', capdep:'080', arrpiste:'22R', degag:'LFML', degcap:'258', degdist:'88',
-    v1:'162', vr:'162', v2:'163', flex:'67', volets:'1', altinit:null, thrred:'3000', accel:'4500', trans:'5000',
+    v1:'162', vr:'162', v2:'163', flex:'67', volets:'1', thrred:'3000', accel:'4500', trans:'5000',
     ils:null, vref:'135', vapp:'140', bloc:'5525', bingo:'1987', mindiv:'1892', trip:'2858', tow:'66952', lw:'64094',
-    clbbas:'250', clbias:'300', clbmach:'.78', crzmach:'.79', desmach:'.78', desias:'300', portedep:null, oew:null },
+    clbbas:'250', clbias:'300', clbmach:'.78', crzmach:'.79', desmach:'.78', desias:'300', portedep:null, oew:'44300' },
+  /* REV 39 · OFP SK2801 EKCH-LPPT du 12/12/2026 (dernier_ofp_1312837.json) :
+     une ligne par case de la table « SOURCE DE CHAQUE CASE » du §A.4.
+     Valeurs relevees dans le JSON ; regles appliquees a la main :
+     altinit  aucune contrainte sur RUBAT ni TOBIS (SID) : 17 + 3000, centaine sup.
+     thrred   17 + 1500 = 1517 -> 1600 ; accel 17 + 3000 = 3017 -> 3100
+     da       355 + 200 ; vapp 130 + max(5, 7/3) ; vplancher 135 - 5
+     autobrkarr  surface_condition « wet » : distance_wet.brake_setting (005)
+     bingo    2147 x 1,05 = 2254,35 -> 2255 ; mindiv 1291 + 856
+     applisse 2 x 59,799 + 85 = 204,6 -> 205 ; clbinit 161 + 10 */
+  SAS2801: { callsign:'SAS2801', airline:'SAS', type:'A20N', piste:'22R', capdep:'216', portedep:null,
+    autobrkdep:'MAX', arrpiste:'02', portearr:null, autobrkarr:'MAX MAN', degag:'LPFR', degcap:'153', degdist:'119',
+    v1:'159', vr:'160', v2:'161', volets:'1', flex:'71', altinit:'3100', thrred:'1600', accel:'3100', trans:'5000',
+    ils:'109.10', da:'555', vref:'130', vapp:'135', inbound:'10', inbwpt:'NIL',
+    bloc:'9752', mindiv:'2147', bingo:'2255', extra:'0', fuelfactor:'NIL', modes:'NIL',
+    oew:'44300', payload:'12833', zfw:'57172', trip:'6895', tow:'66694', lw:'59799',
+    clbinit:'171', clbbas:'250', clbias:'300', clbmach:'.78', crzmach:'.79', desmach:'.78', desias:'300',
+    applisse:'205', vfaf:'180', vplancher:'130' },
   N388SB: { airline:null, fltnum:null, route:'LFPG → DXXX', eobt:'1150', type:'A388', callsign:'N388SB',
     immat:'N388SB', finnum:'388', airac:'2611', taxitime:'20 / 8', blocktime:'6:00', fl:'370',
     pax:'392', fret:'9779', payload:'40895', zfw:'325895', extra:'0', pilotid:'1312837',
     piste:'27L', capdep:'264', arrpiste:'22', degag:'DXNG', degcap:'000', degdist:'217',
     v1:'137', vr:'155', v2:'158', flex:'71', volets:'1', thrred:'1900', accel:'3400', trans:'5000',
     ils:'110.10', vref:'127', vapp:'132', bloc:'82881', bingo:'13249', mindiv:'12618', trip:'65967',
-    tow:'407778', lw:'341811', clbbas:'250', clbias:'320', clbmach:'.84', crzmach:'.84', desmach:'.85', desias:'300' }
+    tow:'407778', lw:'341811', clbbas:'250', clbias:'320', clbmach:'.84', crzmach:'.84', desmach:'.85', desias:'300',
+    oew:'276630' }
 };
 Object.keys(ATTENDU_V).forEach(k=>{
   if(!parIndicatif[k]) return;
@@ -429,6 +467,76 @@ Object.keys(ATTENDU_V).forEach(k=>{
     if(r.ok) egal(String(e.xf ? e.xf(Number(r.value)) : r.value), v[c], k+' · '+c+' inchangé par le parseur');
   });
 });
+
+/* ------------------------------------------------------------
+   6 bis · REV 39 SUR L'OFP SK2801 REEL : lignes nouvelles du §2.5,
+   badges de source, controle de ZFW. Saute sans la fixture.
+------------------------------------------------------------ */
+const sk = parIndicatif.SAS2801;
+if(!sk) console.log('· OFP SK2801 (dernier_ofp_1312837.json) absent : contrôles REV 39 sur l\'OFP réel SAUTÉS');
+else{
+  console.log('· SAS2801 : REV 39 sur l\'OFP réel');
+  /* §2.5 : TRANS nouvelle, VIA ne lit plus star_trans, ALT CSTR en contraintes */
+  egal(sk.j.general.star_trans, '', 'SAS2801 · general.star_trans vide dans le JSON');
+  egal(val(sk.L, 'ARRIVAL', 'TRANS'), 'NONE', 'SAS2801 · ARRIVAL · TRANS : star_trans vide, NONE');
+  egal(val(sk.L, 'ARRIVAL', 'VIA'), 'NONE', 'SAS2801 · ARRIVAL · VIA : NONE');
+  const ordre = sk.L.rows.map(r=> r.page+' · '+r.champ);
+  egal(ordre.indexOf('ARRIVAL · TRANS'), ordre.indexOf('ARRIVAL · STAR') + 1, 'SAS2801 · TRANS juste après STAR');
+  egal(val(sk.L, 'VERT REV', 'ALT CSTR'),
+       'XAMAX -FL290, MAZUK FL080, ERNIL FL080, RELKU FL080, ZEFFI FL080, PT842 FL080, PT840 FL080, PESEX 4000',
+       'SAS2801 · ALT CSTR : contraintes du navlog, FL au-dessus du niveau de transition de LPPT');
+  ok(!/TOC/.test(val(sk.L, 'VERT REV', 'ALT CSTR')), 'SAS2801 · ALT CSTR : plus de « TOC FL… »');
+  const jt = JSON.parse(JSON.stringify(sk.j));
+  jt.general.star_trans = 'ABC';
+  egal(val(OFP.ofpLignes(OFP.ofpNormaliser(jt), ctxVide), 'ARRIVAL', 'TRANS'), 'ABC', 'copie avec star_trans ABC : TRANS ABC');
+  egal(val(OFP.ofpLignes(OFP.ofpNormaliser(jt), ctxVide), 'ARRIVAL', 'VIA'), 'NONE', 'copie avec star_trans ABC : VIA reste NONE');
+  /* navlog : tableau en json=v2, objet { fix:[...] } en json=1 */
+  const fixesDe = j=> Array.isArray(j.navlog) ? j.navlog : (j.navlog && j.navlog.fix) || [];
+  const jc = JSON.parse(JSON.stringify(sk.j));
+  fixesDe(jc).forEach(x=>{ x.sid_star_altitude = ''; });
+  egal(val(OFP.ofpLignes(OFP.ofpNormaliser(jc), ctxVide), 'VERT REV', 'ALT CSTR'), 'vide', 'copie sans contrainte : ALT CSTR vide');
+  /* altitude initiale : premiere contrainte de SID en montee, si elle existe */
+  const js = JSON.parse(JSON.stringify(sk.j));
+  const tobis = fixesDe(js).find(x=> x.ident === 'TOBIS');
+  ok(!!tobis && String(tobis.is_sid_star) === '1', 'SAS2801 · TOBIS, point de SID');
+  if(tobis){
+    tobis.sid_star_altitude = '+7000';
+    const ds = OFP.ofpDerive(OFP.ofpNormaliser(js));
+    egal(ds.r.altinit, '7000', 'copie avec TOBIS +7000 : altitude initiale 7000');
+  }
+  /* badges : source de chaque case */
+  const ds = OFP.ofpDerive(sk.n), src = OFP.ofpSourcesValeurs(ds);
+  egal(src.piste && src.piste.src, 'OFP', 'SAS2801 · badge Piste départ : OFP');
+  ok(src.altinit && src.altinit.src === 'RÈGLE' && src.altinit.ref === '§A.4' && /élévation EKCH 17 ft/.test(src.altinit.detail),
+     'SAS2801 · badge Altitude initiale : RÈGLE §A.4, détail ('+(src.altinit && src.altinit.detail)+')');
+  ok(src.autobrkarr && src.autobrkarr.src === 'OFP' && /distance_wet.*wet/.test(src.autobrkarr.detail),
+     'SAS2801 · badge Autobrake arrivée : OFP, distance_wet (surface wet) ('+(src.autobrkarr && src.autobrkarr.detail)+')');
+  /* correctif 005 : piste seche, distance_dry ; freinage absent, NIL motive */
+  const jd = JSON.parse(JSON.stringify(sk.j));
+  jd.tlr.landing.conditions.surface_condition = 'dry'; jd.tlr.landing.distance_dry.brake_setting = 'LO';
+  egal(OFP.ofpDerive(OFP.ofpNormaliser(jd)).r.autobrkarr, 'LO', 'copie piste sèche, distance_dry LO : autobrake arrivée LO');
+  delete jd.tlr.landing.distance_dry.brake_setting;
+  const dn = OFP.ofpDerive(OFP.ofpNormaliser(jd));
+  ok(dn.r.autobrkarr === 'NIL' && /distance_dry\.brake_setting/.test(dn.motifs.autobrkarr), 'copie sans brake_setting : NIL motivé ('+dn.motifs.autobrkarr+')');
+  ok(src.inbwpt && src.inbwpt.src === 'NIL' && /approche/.test(src.inbwpt.motif), 'SAS2801 · badge Point inbound : NIL motivé');
+  ok(src.fuelfactor && src.fuelfactor.src === 'NIL' && /P00/.test(src.fuelfactor.motif), 'SAS2801 · badge Fuel Factor : NIL motivé');
+  ok(src.oew && src.oew.src === 'RÈGLE' && src.oew.ref === '§9', 'SAS2801 · badge Masse à vide IF : RÈGLE §9');
+  /* compte par source apres import sur une feuille REV 39 : 48 cases obligatoires */
+  const REQ = parseur.REGISTRE.filter(e=> e.required).map(e=> e.key);
+  egal(REQ.length, 48, 'cases obligatoires : 48');
+  const vals = valeursDe('SAS2801');
+  const rev = { airline:'SAS', type:'A20N', callsign:'SAS2801', degag:'LPFR', portedep:'T3', portearr:'T1' };
+  const etat = { values:Object.assign({}, rev), auto:{ airline:1, type:1, callsign:1, degag:1, portedep:1, portearr:1 }, ofpVals:{} };
+  const r = OFP.ofpFusionValeurs(etat, vals, CLES, rev);
+  const c = OFP.ofpCompteSources(r, src, REQ);
+  /* OFP 31 : identité 3, cartouche ② 7 (autobrake arrivée compris,
+     correctif 005), ③ 8, ④ 2, ⑤ 5, ⑥ 6 ; règle 14 : autobrake départ 1,
+     altinit thrred accel da vapp inbound 6, bingo mindiv 2, oew 1,
+     clbinit applisse vfaf vplancher 4 ; feuille : les 2 portes ;
+     NIL : Point inbound */
+  egal(OFP.ofpCompteTexte(c, REQ.length), '48 cases : 31 OFP · 14 règle · 2 feuille · 1 NIL',
+       'SAS2801 · compte par source après import');
+}
 
 /* ------------------------------------------------------------
    7 · REMPLISSAGE EN DEUX TEMPS : AU TEMPS 2, L'OFP REECRIT LES CASES

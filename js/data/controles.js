@@ -19,7 +19,8 @@
    rev (valeurs lues dans la feuille), ofp (OFP normalise), vals (cases
    que l'OFP fournit), releves (vitesses de l'OFP relevees au plancher
    du type), famille, type, fms (lignes FMS du type), feuille,
-   vol, nonReconnues, sectionsAbsentes, sectionFms, maintenant.
+   vol, nonReconnues, sectionsAbsentes, sectionFms, maintenant,
+   formatFeuille ('rev39' | 'complete'), masseVide (registre du §9).
 ------------------------------------------------------------
    REGLE DE FORMAT SUR UNE LIGNE FMS : toujours par ctrlFmsCellule.
    Une cellule de la feuille REV peut porter un texte d'attente du
@@ -73,7 +74,9 @@ const CONTROLES = [
           champs: vides
         };
       });
-      if(ctx.feuille && ctx.famille && !ctx.sectionFms)
+      /* REV 39 · la feuille reduite ne porte plus de SAISIE FMS : la page la
+         remplit depuis l'OFP */
+      if(ctx.feuille && ctx.famille && !ctx.sectionFms && ctx.formatFeuille !== 'rev39')
         out.push({ message: 'Section « SAISIE FMS '+ctx.type+' » absente de la feuille.', champs: [] });
       return out;
     } },
@@ -123,8 +126,11 @@ const CONTROLES = [
      observe du type, relevees par ofpDerive (data/planchers_types.js) */
   { id:'plancher_type', gravite:'info',
     alertes: ctx=> (ctx.releves || []).map(r=>({
-      message: (r.cle === 'vref' ? 'Vref' : 'Vapp')+' : '+r.ofp+' kt sur l\'OFP, relevée à '+r.plancher+
-        ' kt, plancher observé du '+r.type+' dans IF ('+r.origine+', §5.1).',
+      message: r.cle === 'vplancher'
+        ? 'Plancher finale : Vapp − 5 donne '+r.ofp+' kt, relevé à '+r.plancher+
+          ' kt, plancher observé du '+r.type+' dans IF ('+r.origine+', §5.1 et §6.4).'
+        : (r.cle === 'vref' ? 'Vref' : 'Vapp')+' : '+r.ofp+' kt sur l\'OFP, relevée à '+r.plancher+
+          ' kt, plancher observé du '+r.type+' dans IF ('+r.origine+', §5.1).',
       champs:[r.cle] })) },
   { id:'v1_vr_v2', gravite:'bloquant', champs:['v1','vr','v2'],
     si: (ctx, v)=> v.v1 !== null && v.vr !== null && v.v2 !== null,
@@ -146,6 +152,26 @@ const CONTROLES = [
     test: (v, ctx)=> v[k] > ctx.ofp.max[m],
     message: (v, ctx)=> nom+' '+ctrlKg(v[k])+' au-dessus de la '+max+' de l\'OFP ('+ctrlKg(ctx.ofp.max[m])+').'
   })),
+  /* REV 39 · §A.4 « Masse à vide et ZFW » : le ZFW reste en AUTO dans
+     SimBrief ; la masse a vide de l'OFP (weights.oew) se compare a la masse a
+     vide IF (case Masse a vide IF, a defaut registre du §9 pour le type).
+     Plus de 500 kg d'ecart : regenerer avec le ZFW force a la masse a vide
+     IF plus la charge utile de l'OFP (weights.payload). */
+  { id:'oew_zfw', gravite:'avertissement', champs:['oew','zfw'],
+    alertes: ctx=>{
+      const m = ctx.ofp && ctx.ofp.m;
+      if(!m || typeof m.oew !== 'number') return [];
+      const mIF = typeof ctx.v.oew === 'number' ? ctx.v.oew : ctx.masseVide ? ctx.masseVide.kg : null;
+      if(mIF === null) return [];
+      const ecart = Math.abs(m.oew - mIF);
+      if(ecart <= 500) return [];
+      const x = typeof m.payload === 'number' ? mIF + Math.round(m.payload) : null;
+      return [{ message: 'Masse à vide de l\'OFP '+ctrlKg(m.oew)+', masse à vide IF '+ctrlKg(mIF)+' : écart de '+
+        ctrlKg(ecart)+' (plus de 500 kg). '+
+        (x !== null ? 'Regénérer avec ZFW forcé à '+x+' kg (masse à vide IF + charge utile de l\'OFP '+ctrlKg(m.payload)+').'
+                    : 'Regénérer avec ZFW forcé à masse à vide IF + charge utile : charge utile absente de l\'OFP.'),
+        champs:['oew','zfw'] }];
+    } },
   { id:'bloc_minimum', gravite:'bloquant', champs:['bloc','trip','mindiv'],
     si: (ctx, v)=> v.bloc !== null && v.trip !== null && v.mindiv !== null,
     test: v=> v.bloc < v.trip + v.mindiv,

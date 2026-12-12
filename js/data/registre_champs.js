@@ -1,7 +1,7 @@
 /* ============================================================
    REGISTRE UNIQUE DES CHAMPS
    Une entree par case de la page : les 64 de VALEURS DU VOL (plus les
-   deux moities internes de « Partir → Arriver »), les 39 lignes du FMS
+   deux moities internes de « Partir → Arriver »), les 40 lignes du FMS
    Airbus et les 79 du FMS A380 / A350. Les cases d'identite des blocs
    aeroport sont des cases de Valeurs affichees une seconde fois (§A.5
    regle 3) : elles portent `identite`, sans entree a part.
@@ -110,8 +110,55 @@ const LIBELLES_SANS_CASE = [
   'type de vol type of flight',
   'unites units',
   'variante ou cellule airframe',
-  'visibilite minimale meters'
+  'visibilite minimale meters',
+  /* REV 39 · les reglages du §0.2 ecrits sans leur moitie anglaise */
+  'variante ou cellule',
+  'profil d ascension',
+  'profil de croisiere',
+  'profil de descente'
 ];
+/* un libelle sans case est connu sous sa forme entiere, ou sous sa moitie
+   francaise quand la parenthese anglaise manque ou differe. Rend la moitie
+   francaise si elle est connue (cle de FEUILLE_REV39), sinon la forme
+   entiere, sinon null. */
+function sansCaseConnu(label){
+  const s = String(label == null ? '' : label);
+  const fr = registreNorm(s.replace(/\([^)]*\)?/g, ' '));
+  if(fr && LIBELLES_SANS_CASE.indexOf(fr) >= 0) return fr;
+  return LIBELLES_SANS_CASE.indexOf(registreNorm(s)) >= 0 ? registreNorm(s) : null;
+}
+
+/* ------------------------------------------------------------
+   REV 39 · FEUILLE REDUITE
+   La feuille ne porte plus que les douze champs tapes dans SimBrief
+   (§0.1, six ; §0.2 partie visible, six) et le cartouche ② Portes (deux
+   observations). Tout le reste vient de l'OFP (§A.4, table « source de
+   chaque case »). cle : case de la page ; null pour un reglage du
+   formulaire sans case (sansCase : sa forme connue). Les quatorze valeurs
+   jugent bandeau, pastille et toast d'une feuille REV 39.
+------------------------------------------------------------ */
+const FEUILLE_REV39 = [
+  { section:'0.1', libelle:'Compagnie aérienne',       cle:'airline' },
+  { section:'0.1', libelle:'Numéro du vol',            cle:'fltnum' },
+  { section:'0.1', libelle:'Partir',                   cle:'_dep' },
+  { section:'0.1', libelle:'Arriver',                  cle:'_arr' },
+  { section:'0.1', libelle:'Alterner',                 cle:'degag' },
+  { section:'0.1', libelle:'Heure de départ (EOBT)',   cle:'eobt' },
+  { section:'0.2', libelle:'Type d\'aéronef',          cle:'type' },
+  { section:'0.2', libelle:'Variante ou cellule',      cle:null, sansCase:'variante ou cellule' },
+  { section:'0.2', libelle:'Profil d\'ascension',      cle:null, sansCase:'profil d ascension' },
+  { section:'0.2', libelle:'Profil de croisière',      cle:null, sansCase:'profil de croisiere' },
+  { section:'0.2', libelle:'Profil de descente',       cle:null, sansCase:'profil de descente' },
+  { section:'0.2', libelle:'Indicatif d\'appel ATC',   cle:'callsign' },
+  { section:'c2',  libelle:'Porte départ',             cle:'portedep' },
+  { section:'c2',  libelle:'Porte arrivée',            cle:'portearr' }
+];
+/* format d'une feuille : la premiere mention « REV n » ; REV 39 et au-dela,
+   feuille reduite. Rend 'rev39' ou 'complete'. */
+function formatFeuille(txt){
+  const m = String(txt == null ? '' : txt).match(/\bREV\s*(\d+)/i);
+  return m && Number(m[1]) >= 39 ? 'rev39' : 'complete';
+}
 
 /* notes de prose sous la section SAISIE FMS exportee (js/ofp.js) */
 const OFP_NOTE = {
@@ -149,8 +196,11 @@ const REGISTRE_CHAMPS = [
     sources:{ rev:'c1', ofp:d=> d.callsign, ofpChemin:'atc.callsign', manuel:true }, fms:['airbus','a380'],
     obligatoire:['airbus','a380','autre'] },
   { id:'fuelfactor', onglet:'valeurs', section:'3 · Plus d\'options', libelle:'Facteur carburant',
-    alias:['fuel factor','facteur carburant'], unite:'', type:'texte', sources:{ rev:'c4', ofp:null, manuel:true },
-    fms:[], obligatoire:['airbus','a380','autre'] },
+    alias:['fuel factor','facteur carburant'], unite:'', type:'texte',
+    sources:{ rev:'c4', ofp:d=> d.r && d.r.fuelfactor, genre:'nil', ofpChemin:'aucun (NIL motivé)',
+              motif:'hors feuille depuis la REV 39 : réglage enregistré du §0.2 bis, non restitué par l\'OFP au format P00',
+              manuel:true },
+    fms:[], obligatoire:[] },
   { id:'immat', onglet:'valeurs', section:'3 · Plus d\'options', libelle:'Inscription',
     alias:['inscription','registration'], unite:'', type:'texte',
     sources:{ rev:'0.2bis', ofp:d=> d.immat, ofpChemin:'aircraft.reg', manuel:true }, fms:[], obligatoire:[] },
@@ -162,7 +212,8 @@ const REGISTRE_CHAMPS = [
     obligatoire:[] },
   { id:'modes', onglet:'valeurs', section:'3 · Plus d\'options', libelle:'Code Mode-S',
     alias:['code mode-s','mode-s code','mode-s'], unite:'', type:'texte',
-    sources:{ rev:'0.2bis', ofp:null, manuel:true }, fms:[], obligatoire:[] },
+    sources:{ rev:'0.2bis', ofp:d=> d.r && d.r.modes, genre:'nil', ofpChemin:'aucun (NIL motivé)',
+              motif:'aucun code Mode-S dans l\'OFP SimBrief', manuel:true }, fms:[], obligatoire:[] },
   { id:'airac', onglet:'valeurs', section:'4 · Sélections', libelle:'Cycle AIRAC',
     alias:['airac cycle','cycle airac'], unite:'', type:'entier',
     sources:{ rev:'0.3', ofp:d=> d.airac, ofpChemin:'params.airac', manuel:true }, fms:[], obligatoire:[] },
@@ -216,7 +267,8 @@ const REGISTRE_CHAMPS = [
     identite:{ libelle:'Porte départ', cotes:['dep'], rang:4 } },
   { id:'autobrkdep', onglet:'valeurs', section:'Cartouche ② · pistes, portes, autobrake et dégagement',
     libelle:'Autobrake départ', alias:['autobrake depart'], unite:'', type:'texte',
-    sources:{ rev:'c2', ofp:null, manuel:true }, fms:[], obligatoire:['airbus','a380','autre'] },
+    sources:{ rev:'c2', ofp:d=> d.r && d.r.autobrkdep, genre:'regle', ref:'§4', ofpChemin:'règle §4 : MAX',
+              manuel:true }, fms:[], obligatoire:['airbus','a380','autre'] },
   { id:'arrpiste', onglet:'valeurs', section:'Cartouche ② · pistes, portes, autobrake et dégagement',
     libelle:'Piste arrivée', alias:['arrival rwy','arrivee runway','piste arrivee','piste arr.'], unite:'',
     type:'texte', sources:{ rev:'c2', ofp:d=> d.rwyArr, ofpChemin:'destination.plan_rwy', manuel:true },
@@ -227,7 +279,9 @@ const REGISTRE_CHAMPS = [
     identite:{ libelle:'Porte arrivée', cotes:['arr'], rang:4 } },
   { id:'autobrkarr', onglet:'valeurs', section:'Cartouche ② · pistes, portes, autobrake et dégagement',
     libelle:'Autobrake arrivée', alias:['autobrake arrivee'], unite:'', type:'texte',
-    sources:{ rev:'c2', ofp:null, manuel:true }, fms:[], obligatoire:['airbus','a380','autre'] },
+    sources:{ rev:'c2', ofp:d=> d.r && d.r.autobrkarr,
+              ofpChemin:'tlr.landing.distance_wet.brake_setting si tlr.landing.conditions.surface_condition = wet, sinon distance_dry.brake_setting (equipe/messages/005)',
+              manuel:true }, fms:[], obligatoire:['airbus','a380','autre'] },
   { id:'degag', onglet:'valeurs', section:'Cartouche ② · pistes, portes, autobrake et dégagement',
     libelle:'Dégagement', alias:['alternate','alterner','degagement','airport','aeroport'], unite:'', type:'texte',
     sources:{ rev:'c2', ofp:d=> d.altn, ofpChemin:'alternate[0].icao_code', manuel:true }, fms:['airbus','a380'],
@@ -262,16 +316,20 @@ const REGISTRE_CHAMPS = [
     fms:['airbus','a380'], obligatoire:['airbus','a380','autre'] },
   { id:'altinit', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire',
     libelle:'Altitude initiale ft', alias:['altitude initiale'], unite:'ft', type:'entier',
-    sources:{ rev:'c3', ofp:null, manuel:true }, fms:[], obligatoire:['airbus','a380','autre'],
+    sources:{ rev:'c3', ofp:d=> d.r && d.r.altinit, genre:'regle', ref:'§A.4',
+              ofpChemin:'navlog.fix[is_sid_star=1, montée].sid_star_altitude, à défaut origin.elevation + 3000 ft (centaine supérieure)',
+              manuel:true }, fms:[], obligatoire:['airbus','a380','autre'],
     aide:'Première altitude de la SID, à défaut élévation + 3 000 ft ; jamais le niveau de croisière.' },
   { id:'thrred', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire', libelle:'Réduction ft',
     alias:['reduction','thrust reduction'], unite:'ft', type:'entier',
-    sources:{ rev:'c3', ofp:d=> d.thrRedDep, ofpChemin:'origin.elevation + 1500 ft', manuel:true }, fms:['a380'],
-    obligatoire:['airbus','a380','autre'], aide:'Élévation du terrain + 1 500 ft.' },
+    sources:{ rev:'c3', ofp:d=> d.thrRedDep, genre:'regle', ref:'§4',
+              ofpChemin:'origin.elevation + 1500 ft, centaine supérieure', manuel:true }, fms:['a380'],
+    obligatoire:['airbus','a380','autre'], aide:'Élévation du terrain + 1 500 ft, centaine supérieure.' },
   { id:'accel', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire', libelle:'Accélération ft',
     alias:['acceleration'], unite:'ft', type:'entier',
-    sources:{ rev:'c3', ofp:d=> d.accelDep, ofpChemin:'origin.elevation + 3000 ft', manuel:true }, fms:['a380'],
-    obligatoire:['airbus','a380','autre'], aide:'Élévation du terrain + 3 000 ft.' },
+    sources:{ rev:'c3', ofp:d=> d.accelDep, genre:'regle', ref:'§4',
+              ofpChemin:'origin.elevation + 3000 ft, centaine supérieure', manuel:true }, fms:['a380'],
+    obligatoire:['airbus','a380','autre'], aide:'Élévation du terrain + 3 000 ft, centaine supérieure.' },
   { id:'trans', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire', libelle:'Transition ft',
     alias:['transition','altitude de transition'], unite:'ft', type:'entier',
     sources:{ rev:'c3', ofp:d=> d.transAltDep, ofpChemin:'origin.trans_alt', manuel:true }, fms:['a380'],
@@ -281,7 +339,9 @@ const REGISTRE_CHAMPS = [
     sources:{ rev:'c3', ofp:d=> d.ilsFreq, ofpChemin:'tlr.landing.runway[piste prévue].ils_frequency', manuel:true },
     fms:['airbus','a380'], obligatoire:['airbus','a380','autre'] },
   { id:'da', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire', libelle:'DA ft',
-    alias:['da','decision altitude'], unite:'ft', type:'entier', sources:{ rev:'c3', ofp:null, manuel:true },
+    alias:['da','decision altitude'], unite:'ft', type:'entier',
+    sources:{ rev:'c3', ofp:d=> d.r && d.r.da, genre:'regle', ref:'§A.4',
+              ofpChemin:'destination.elevation + 200 ft (CAT I)', manuel:true },
     fms:['a380'], obligatoire:['airbus','a380','autre'] },
   { id:'vref', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire', libelle:'Vref kt',
     alias:['vref'], unite:'kt', type:'entier',
@@ -289,28 +349,37 @@ const REGISTRE_CHAMPS = [
     obligatoire:['airbus','a380','autre'], bornes:{ min:90, max:180 } },
   { id:'vapp', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire', libelle:'Vapp kt',
     alias:['vapp'], unite:'kt', type:'entier',
-    sources:{ rev:'c3', ofp:d=> d.vapp, ofpChemin:'VREF + tiers du vent de face (ofpDerive)', manuel:true },
+    sources:{ rev:'c3', ofp:d=> d.vapp, genre:'regle', ref:'§6.2', ofpChemin:'VREF + tiers du vent de face (ofpDerive)',
+              manuel:true },
     fms:['airbus','a380'], obligatoire:['airbus','a380','autre'], bornes:{ min:100, max:190 },
     aide:'VREF + max(5, min(15, vent de face / 3)).' },
   { id:'inbound', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire', libelle:'Inbound NM',
-    alias:['inbound','distance inbound'], unite:'NM', type:'entier', sources:{ rev:'c3', ofp:null, manuel:true },
+    alias:['inbound','distance inbound'], unite:'NM', type:'entier',
+    sources:{ rev:'c3', ofp:d=> d.r && d.r.inbound, genre:'regle', ref:'§A.4 et §6.6',
+              ofpChemin:'10 NM du seuil', manuel:true },
     fms:[], obligatoire:['airbus','a380','autre'] },
   { id:'inbwpt', onglet:'valeurs', section:'Cartouche ③ · vitesses et trajectoire', libelle:'Point inbound',
     alias:['point inbound','announce inbound'], unite:'', type:'texte',
-    sources:{ rev:'c3', ofp:null, manuel:true }, fms:[], obligatoire:['airbus','a380','autre'] },
+    sources:{ rev:'c3', ofp:d=> d.r && d.r.inbwpt, genre:'nil', ofpChemin:'aucun (NIL motivé)',
+              motif:'l\'OFP ne porte pas l\'approche : le FAF se lit au F-PLN une fois l\'approche insérée',
+              manuel:true }, fms:[], obligatoire:['airbus','a380','autre'] },
   { id:'bloc', onglet:'valeurs', section:'Cartouche ④ · carburant', libelle:'BLOC kg', alias:['bloc'], unite:'kg',
     type:'entier', sources:{ rev:'c4', ofp:d=> d.kg.ramp, ofpChemin:'fuel.plan_ramp', manuel:true },
     fms:['airbus','a380'], obligatoire:['airbus','a380','autre'] },
   { id:'bingo', onglet:'valeurs', section:'Cartouche ④ · carburant', libelle:'BINGO kg', alias:['bingo'],
     unite:'kg', type:'entier',
-    sources:{ rev:'c4', ofp:d=> d.kg.bingo, ofpChemin:'MIN DIV + 5 % (§3 du dossier)', manuel:true }, fms:[],
+    sources:{ rev:'c4', ofp:d=> d.kg.bingo, genre:'regle', ref:'§3', ofpChemin:'MIN DIV + 5 % (§3 du dossier)',
+              manuel:true }, fms:[],
     obligatoire:['airbus','a380','autre'], aide:'MIN DIV + 5 % (§3).' },
   { id:'mindiv', onglet:'valeurs', section:'Cartouche ④ · carburant', libelle:'MIN DIV kg', alias:['min div'],
     unite:'kg', type:'entier',
-    sources:{ rev:'c4', ofp:d=> d.kg.minDiv, ofpChemin:'fuel.alternate_burn + fuel.reserve', manuel:true }, fms:[],
+    sources:{ rev:'c4', ofp:d=> d.kg.minDiv, genre:'regle', ref:'§3', ofpChemin:'fuel.alternate_burn + fuel.reserve',
+              manuel:true }, fms:[],
     obligatoire:['airbus','a380','autre'], aide:'Dégagement + réserve finale (§3).' },
   { id:'oew', onglet:'valeurs', section:'Cartouche ⑤ · masses', libelle:'Masse à vide IF kg',
-    alias:['masse a vide if'], unite:'kg', type:'entier', sources:{ rev:'c5', ofp:null, manuel:true }, fms:[],
+    alias:['masse a vide if'], unite:'kg', type:'entier',
+    sources:{ rev:'c5', ofp:d=> d.r && d.r.oew, genre:'regle', ref:'§9',
+              ofpChemin:'registre des masses à vide (js/data/masses_vide.js) sur aircraft.icaocode', manuel:true }, fms:[],
     obligatoire:['airbus','a380','autre'] },
   { id:'trip', onglet:'valeurs', section:'Cartouche ⑤ · masses', libelle:'Trip kg', alias:['trip'], unite:'kg',
     type:'entier', sources:{ rev:'c5', ofp:d=> d.kg.trip, ofpChemin:'fuel.enroute_burn', manuel:true },
@@ -322,7 +391,9 @@ const REGISTRE_CHAMPS = [
     unite:'kg', type:'entier', sources:{ rev:'c5', ofp:d=> d.kg.ldw, ofpChemin:'weights.est_ldw', manuel:true },
     fms:['a380'], obligatoire:['airbus','a380','autre'] },
   { id:'clbinit', onglet:'valeurs', section:'Cartouche ⑥ · vitesses en vol', libelle:'Montée initiale kt',
-    alias:['montee initiale'], unite:'kt', type:'entier', sources:{ rev:'c6', ofp:null, manuel:true }, fms:[],
+    alias:['montee initiale'], unite:'kt', type:'entier',
+    sources:{ rev:'c6', ofp:d=> d.r && d.r.clbinit, genre:'regle', ref:'§5.1',
+              ofpChemin:'tlr.takeoff.runway[piste prévue].speeds_v2 + 10', manuel:true }, fms:[],
     obligatoire:['airbus','a380','autre'], bornes:{ min:100, max:350 } },
   { id:'clbbas', onglet:'valeurs', section:'Cartouche ⑥ · vitesses en vol', libelle:'Montée basse kt',
     alias:['montee basse'], unite:'kt', type:'entier',
@@ -349,13 +420,19 @@ const REGISTRE_CHAMPS = [
     sources:{ rev:'c6', ofp:d=> d.desIas, ofpChemin:'general.descent_profile, 2e valeur', manuel:true }, fms:[],
     obligatoire:['airbus','a380','autre'], bornes:{ min:150, max:350 } },
   { id:'applisse', onglet:'valeurs', section:'Cartouche ⑥ · vitesses en vol', libelle:'Approche lisse kt',
-    alias:['approche lisse'], unite:'kt', type:'entier', sources:{ rev:'c6', ofp:null, manuel:true }, fms:[],
+    alias:['approche lisse'], unite:'kt', type:'entier',
+    sources:{ rev:'c6', ofp:d=> d.r && d.r.applisse, genre:'regle', ref:'§5.1',
+              ofpChemin:'famille A320 : 2 × weights.est_ldw (t) + 85 ; autres types : Vref + 50', manuel:true }, fms:[],
     obligatoire:['airbus','a380','autre'], bornes:{ min:100, max:300 } },
   { id:'vfaf', onglet:'valeurs', section:'Cartouche ⑥ · vitesses en vol', libelle:'Vitesse FAF kt',
-    alias:['vitesse faf'], unite:'kt', type:'entier', sources:{ rev:'c6', ofp:null, manuel:true }, fms:[],
+    alias:['vitesse faf'], unite:'kt', type:'entier',
+    sources:{ rev:'c6', ofp:d=> d.r && d.r.vfaf, genre:'regle', ref:'§5.1',
+              ofpChemin:'180 (ou VFE du cran sorti − 10 si plus basse, à lire dans l\'avion)', manuel:true }, fms:[],
     obligatoire:['airbus','a380','autre'], bornes:{ min:100, max:250 } },
   { id:'vplancher', onglet:'valeurs', section:'Cartouche ⑥ · vitesses en vol', libelle:'Plancher finale kt',
-    alias:['plancher finale'], unite:'kt', type:'entier', sources:{ rev:'c6', ofp:null, manuel:true }, fms:[],
+    alias:['plancher finale'], unite:'kt', type:'entier',
+    sources:{ rev:'c6', ofp:d=> d.r && d.r.vplancher, genre:'regle', ref:'§6.4',
+              ofpChemin:'Vapp − 5, relevée au plancher observé du type (§5.1)', manuel:true }, fms:[],
     obligatoire:['airbus','a380','autre'], bornes:{ min:100, max:200 } },
   { id:'_dep', onglet:'interne', section:'1 · Informations sur le vol', libelle:'Partir',
     alias:['partir','depart'], unite:'', type:'texte', sources:{ rev:'0.1', ofp:null, manuel:false }, fms:[],
@@ -363,7 +440,7 @@ const REGISTRE_CHAMPS = [
   { id:'_arr', onglet:'interne', section:'1 · Informations sur le vol', libelle:'Arriver',
     alias:['arriver','arrive'], unite:'', type:'texte', sources:{ rev:'0.1', ofp:null, manuel:false }, fms:[],
     obligatoire:[] },
-  /* ---------- FMS AIRBUS · gabarit §2.5 de briefing.md, 39 lignes ---------- */
+  /* ---------- FMS AIRBUS · gabarit §2.5 de briefing.md, 40 lignes ---------- */
   { id:'airbus.init.premiere_action', onglet:'fms_airbus', section:'INIT', libelle:'Première action', alias:[],
     unite:'', type:'texte', mode:'fixe', fixe:'importer le vol SimBrief, puis relire la vue de briefing (§2.1)',
     sources:{ rev:'fms', ofp:null, manuel:false }, fms:['airbus'], obligatoire:[] },
@@ -435,10 +512,14 @@ const REGISTRE_CHAMPS = [
     type:'texte', mode:'saisie', sources:{ rev:'fms', ofp:d=> d.apprIls, manuel:false }, defaut:'vide',
     note:OFP_NOTE.sansIls, fms:['airbus'], obligatoire:[] },
   { id:'airbus.arrival.via', onglet:'fms_airbus', section:'ARRIVAL', libelle:'VIA', alias:[], unite:'',
-    type:'texte', mode:'saisie', sources:{ rev:'fms', ofp:d=> d.starTrans, manuel:false }, fms:['airbus'],
+    type:'texte', mode:'saisie', sources:{ rev:'fms', ofp:d=> d.viaAppr, manuel:false }, fms:['airbus'],
     obligatoire:[] },
   { id:'airbus.arrival.star', onglet:'fms_airbus', section:'ARRIVAL', libelle:'STAR', alias:[], unite:'',
     type:'texte', mode:'saisie', sources:{ rev:'fms', ofp:d=> d.star, manuel:false }, fms:['airbus'],
+    obligatoire:[] },
+  /* REV 39 · transition de STAR : general.star_trans, sinon NONE */
+  { id:'airbus.arrival.trans', onglet:'fms_airbus', section:'ARRIVAL', libelle:'TRANS', alias:[], unite:'',
+    type:'texte', mode:'saisie', sources:{ rev:'fms', ofp:d=> d.starTrans, manuel:false }, fms:['airbus'],
     obligatoire:[] },
   { id:'airbus.arrival.validation', onglet:'fms_airbus', section:'ARRIVAL', libelle:'Validation', alias:[],
     unite:'', type:'texte', mode:'fixe', fixe:'INSERT*', sources:{ rev:'fms', ofp:null, manuel:false },
@@ -705,6 +786,6 @@ function alias(id){
 }
 
 if(typeof module !== 'undefined' && module.exports){
-  module.exports = { REGISTRE_CHAMPS, SECTIONS_REV, LIBELLES_SANS_CASE, OFP_NOTE,
-                     registreNorm, champ, champsOnglet, champsFms, alias };
+  module.exports = { REGISTRE_CHAMPS, SECTIONS_REV, LIBELLES_SANS_CASE, OFP_NOTE, FEUILLE_REV39,
+                     registreNorm, champ, champsOnglet, champsFms, alias, sansCaseConnu, formatFeuille };
 }

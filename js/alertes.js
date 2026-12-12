@@ -14,9 +14,9 @@
 const CTRL = typeof CONTROLES !== 'undefined'
   ? { CONTROLES:CONTROLES, champ:champ, champsOnglet:champsOnglet, champsFms:champsFms, FMS_TYPES:FMS_TYPES,
       fmsFamille:fmsFamille, ofpDerive:ofpDerive, ofpValeurs:ofpValeurs, ofpLignes:ofpLignes, ofpTable:ofpTable,
-      ofpCle:ofpCle }
+      ofpCle:ofpCle, masseVideType:masseVideType }
   : Object.assign({}, require('./data/controles.js'), require('./data/registre_champs.js'),
-                  require('./data/fms_types.js'), require('./ofp.js'));
+                  require('./data/fms_types.js'), require('./ofp.js'), require('./data/masses_vide.js'));
 const CTRL_ORDRE = { bloquant:0, avertissement:1, info:2 };
 const ctrlBrin = x=> String(x == null ? '' : x).trim();
 const ctrlType = x=> ctrlBrin(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -26,7 +26,8 @@ const ctrlType = x=> ctrlBrin(x).toUpperCase().replace(/[^A-Z0-9]/g, '');
    feuille), ofp (OFP normalise), fmsFeuille (lignes de la section SAISIE
    FMS du type dans la feuille, ou null), fmsRetablis (lignes FMS ou le
    pilote a retabli la feuille, ofp.js), feuille (une feuille est
-   chargee), nonReconnues, sectionsAbsentes, maintenant (Date) }
+   chargee), formatFeuille ('rev39' | 'complete'), nonReconnues,
+   sectionsAbsentes, maintenant (Date) }
 ------------------------------------------------------------ */
 function controleContexte(p){
   const values = p.values || {}, auto = p.auto || {}, ofpVals = p.ofpVals || {};
@@ -80,6 +81,10 @@ function controleContexte(p){
     releves: d ? d.releves : [],
     type:type, typeOfp:typeOfp, typeFeuille:typeF, famille:famille, onglet:onglet, fms:fms,
     sectionFms:!!p.fmsFeuille, feuille:!!p.feuille, vol:!!p.feuille || !!n,
+    /* REV 39 · format de la feuille ('rev39' : pas de section SAISIE FMS
+       attendue) et masse a vide IF du registre du §9 pour le type */
+    formatFeuille:p.formatFeuille || 'complete',
+    masseVide: type ? CTRL.masseVideType(type) : null,
     nonReconnues:p.nonReconnues || [], sectionsAbsentes:p.sectionsAbsentes || [],
     maintenant:p.maintenant || new Date(), champsValeurs:champsValeurs, source:source
   };
@@ -136,6 +141,7 @@ function contexteCourant(){
   return controleContexte({
     values:state.values, auto:state.auto, ofpVals:state.ofpVals, rev:state.sheet ? revValeurs : {},
     ofp:state.ofp, fmsFeuille: s ? s.rows : null, fmsRetablis:state.fmsRetablis || {}, feuille:!!state.sheet,
+    formatFeuille:state.sheet ? (state.formatFeuille || 'complete') : 'complete',
     nonReconnues:state.sheet ? (state.nonReconnues || []) : [],
     sectionsAbsentes:state.sheet ? (state.sectionsAbsentes || []) : [],
     maintenant:new Date()
